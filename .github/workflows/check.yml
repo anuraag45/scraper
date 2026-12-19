@@ -24,6 +24,7 @@ jobs:
           python -m webbench run --out .local/run.json
           python -m webbench replay .local/run.json
           python scripts/public_export.py
+          python -m scripts.static_site
       - run: python -m playwright install --with-deps chromium
       - run: |
           python -m uvicorn webbench.api:app &
@@ -31,6 +32,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           python scripts/browser.py
+          python scripts/static_check.py
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard

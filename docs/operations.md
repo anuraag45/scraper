@@ -78,3 +78,12 @@ If a credential is exposed, disable live access, revoke and rotate at the
 provider, inspect usage and logs, rotate the write token and restart. Review
 evidence before sharing. This local service does not include tenant isolation,
 production monitoring, TLS termination or access management.
+
+## Public Vercel build
+
+Run `python -m scripts.static_site` from the repository root with Python 3.12.
+Upload only .local/webbench.zip to Vercel Drop. This static snapshot contains
+the two public studies, both offline runs, task evidence and recorded drift.
+It never queues work or needs secrets. Do not upload the working directory.
+Verify the packaged site with `python scripts/static_check.py` after installing
+Playwright and Chromium. Rebuild and redeploy to publish newer measurements.
