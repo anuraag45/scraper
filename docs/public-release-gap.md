@@ -70,3 +70,10 @@ browser providers, and measured broad production capacity.
 | Expiring shares | Hashed capability tokens, summary-only snapshot, revocation and expiry, isolated browser reader | Share links intentionally exclude raw evidence and private source information |
 | Persistent scheduling | PostgreSQL schedule records, transactional dispatch preserving quotas, daily GitHub Actions trigger | Best effort; missed runs have no backlog catch-up, seven-day workspace expiry |
 | Visitor onboarding | Ready-made example and browser-verified review, share, schedule and export flows | No account recovery or long-term workspace retention |
+
+The complete feature-branch CI passed on `73d905d` ([run](https://github.com/anuraag45/scraper/actions/runs/50471693389)).
+Render deployed that revision on its existing Free service. A deployed Chromium
+test followed the original Vercel research homepage's Run Benchmark link and
+submitted PEP 621. The two independent requests returned the expected literal
+`requires-python` in 1,692.04 ms and 1,278.57 ms. The test verified all new workspace
+flows and existing exports, local-network rejection and tenant isolation.

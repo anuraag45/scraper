@@ -39,6 +39,15 @@ attempts at four per selected provider across the run. Arbitrary visitor URLs
 are excluded. Actual Firecrawl and Tavily calls require separately confirmed
 credentials; the contracts are tested with HTTP fixtures.
 
+On December 19, 2026, both hosted extraction providers returned genuine HTTP
+200 documents containing `Example Domains` using their explicitly documented
+free keyless routes. Firecrawl took 3,052 ms (882 bytes) and Tavily Extract
+took 418 ms (870 bytes). The live responses passed the same adapter normalization.
+See [keyless smoke evidence](../experiments/credentialed-provider-keyless-smoke.json),
+[Firecrawl keyless documentation](https://www.firecrawl.dev/scrape) and
+[Tavily keyless documentation](https://docs.tavily.com/documentation/keyless).
+Credentialed verification requires an API key from each account's free plan.
+
 ## Optional paid studies
 
 Only with an approved spend limit at the vendor, set WEBBENCH_LIVE=yes and

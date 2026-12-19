@@ -57,6 +57,18 @@ performance ranking inferred.
 
 ![Public benchmark comparison and evidence from the verified IANA run](docs/public-results.png)
 
+The extension release (`73d905d`) passed [all CI stages](https://github.com/anuraag45/scraper/actions/runs/50471693389)
+and a fresh deployed Chromium workflow starting on the Vercel homepage. A real
+submission of PEP 621 retrieved `requires-python` on both paths. Direct HTTP took
+1,692 ms and LXML 1,279 ms, both with full literal coverage. The browser verified
+history, human review, anonymous share viewing and revocation, daily schedule
+creation and cancellation, JSON/CSV/PDF, mobile layout, unrelated-workspace
+isolation, and rejected loopback URL submission.
+
+![Updated public benchmark builder with first-run example](docs/public-builder-v2.png)
+
+![Updated production benchmark evidence, review and report-sharing controls](docs/public-results-v2.png)
+
 ## Run a custom benchmark locally
 
 The private lab accepts up to five operator-approved public URLs and compares two
@@ -88,6 +100,12 @@ The lab supports direct document text and LXML main-content text. The private op
 gateway also supports credentialed Firecrawl and Tavily extraction on a curated public
 corpus. General structured extraction and full account recovery remain open.
 Infrastructure cost is currently unmeasured.
+
+The documented free keyless routes of Firecrawl and Tavily Extract both returned
+the expected IANA document heading in real smoke tests (3,052 ms and 418 ms).
+See the [provider evidence](experiments/credentialed-provider-keyless-smoke.json)
+and [credentialed adapter instructions](docs/providers.md). Account-specific
+credentialed access remains unverified.
 
 The following screenshots are from a real local Chromium run against PEP 440.
 Both paths retrieved both expected literals, in 437 ms and 409 ms respectively.
