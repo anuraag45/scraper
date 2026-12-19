@@ -103,9 +103,22 @@ Infrastructure cost is currently unmeasured.
 
 The documented free keyless routes of Firecrawl and Tavily Extract both returned
 the expected IANA document heading in real smoke tests (3,052 ms and 418 ms).
-See the [provider evidence](experiments/credentialed-provider-keyless-smoke.json)
-and [credentialed adapter instructions](docs/providers.md). Account-specific
-credentialed access remains unverified.
+We then authenticated both adapters with dedicated, capped credentials on verified
+free accounts and ran the same four documentation pages. Each found all six
+expected literals.
+
+| Credentialed path | Successful requests | Expected literals | Median elapsed time |
+|---|---:|---:|---:|
+| Firecrawl | 4/4 | 6/6 | 1,858 ms |
+| Tavily Extract | 4/4 | 6/6 | 933 ms |
+
+Firecrawl's dashboard confirmed four free credits used. Tavily's dashboard
+showed its free Researcher plan with pay-as-you-go disabled and zero reported
+plan credits immediately after the calls. The sample is too small to rank
+general provider performance. Credentials are restricted to private operator
+execution. See the [credentialed evidence](experiments/credentialed-retrieval-v1.json),
+[keyless evidence](experiments/credentialed-provider-keyless-smoke.json), and
+[secure adapter instructions](docs/providers.md).
 
 The following screenshots are from a real local Chromium run against PEP 440.
 Both paths retrieved both expected literals, in 437 ms and 409 ms respectively.
@@ -258,6 +271,9 @@ resumes when the application wakes.
 Persistent daily schedules use the same quotas and expire with the workspace.
 The authenticated GitHub Actions trigger uses a separate secret and standard
 free public-repository runners. Scheduled execution is best-effort.
+The [production scheduler dispatch](https://github.com/anuraag45/scraper/actions/runs/50472385746)
+completed successfully; due-job dispatch and duplicate prevention were verified
+in the integration suite.
 
 ### Local synthetic evaluation
 

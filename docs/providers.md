@@ -46,7 +46,41 @@ took 418 ms (870 bytes). The live responses passed the same adapter normalizatio
 See [keyless smoke evidence](../experiments/credentialed-provider-keyless-smoke.json),
 [Firecrawl keyless documentation](https://www.firecrawl.dev/scrape) and
 [Tavily keyless documentation](https://docs.tavily.com/documentation/keyless).
-Credentialed verification requires an API key from each account's free plan.
+The subsequent credentialed experiment used dedicated keys in verified free
+accounts, with Firecrawl limited to scraping, ten credits/day and 30-day expiry,
+and Tavily limited to twenty credits/month with pay-as-you-go disabled. All
+eight authenticated requests returned HTTP 200; both paths found all six expected
+literals across the four documentation pages. Median gateway elapsed time was
+1,857.66 ms for Firecrawl and 932.57 ms for Tavily Extract. The Firecrawl usage
+dashboard showed four successful jobs and four credits consumed. Tavily's free
+plan dashboard displayed zero reported plan credits immediately after the run;
+its final metering may be delayed. No billing credentials or paid plans were added.
+See [authenticated raw evidence](../experiments/credentialed-retrieval-v1.json).
+
+On Windows, the verified operator credentials can be stored as binary Windows
+DPAPI ciphertext scoped to the current user under the ignored `.local` directory.
+Load them into the current PowerShell process for a bounded private run, without
+printing their values:
+
+```powershell
+foreach ($name in 'FIRECRAWL_API_KEY','TAVILY_API_KEY') {
+    $encrypted = [IO.File]::ReadAllBytes((Resolve-Path ".local/$name.dpapi").Path)
+    $plain = [Security.Cryptography.ProtectedData]::Unprotect($encrypted, $null,
+        [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [Environment]::SetEnvironmentVariable($name, [Text.Encoding]::UTF8.GetString($plain), 'Process')
+    [Array]::Clear($plain, 0, $plain.Length)
+}
+$env:WEBBENCH_LIVE = 'yes'
+$env:WEBBENCH_VERIFIED_FREE_PROVIDERS = 'firecrawl,tavily_extract'
+try { python -m webbench.credentialed_retrieval firecrawl tavily_extract }
+finally {
+    Remove-Item Env:FIRECRAWL_API_KEY, Env:TAVILY_API_KEY, Env:WEBBENCH_LIVE, Env:WEBBENCH_VERIFIED_FREE_PROVIDERS
+}
+```
+
+The ciphertext is device/user-bound. Keep the keys in the operator environment
+and confirm the free quota before each future study. No credential appears in
+the public deployment, reports, or repository.
 
 ## Optional paid studies
 
