@@ -7,12 +7,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 import httpx
 
 from .data import digest
 
-TARGET = "https://example.com/"
+TARGET = "https://www.iana.org/help/example-domains"
 QUERY = "IANA reserved example domains"
 ENDPOINTS = {
     "firecrawl": ("scrape", "https://api.firecrawl.dev/v2/scrape"),
@@ -57,6 +58,21 @@ def normalize(name, raw):
             raise ValueError("invalid result")
         hits.append({"url": r["url"], "text": text})
     return hits
+
+
+def probe_score(operation, data):
+    """One curated public anchor. Never combined with the synthetic suites."""
+    if data is None:
+        return None
+    if operation == "search":
+        for rank, item in enumerate(data[:5], 1):
+            source = urlsplit(item["url"])
+            if (source.scheme, source.netloc, source.path.rstrip("/")) == (
+                    "https", "www.iana.org", "/help/example-domains"):
+                return {"reciprocal_rank_at_5": 1/rank}
+        return {"reciprocal_rank_at_5": 0}
+    text = " ".join(item["text"] for item in data).casefold()
+    return {"heading_present": "example domains" in text}
 
 
 class Gateway:
@@ -151,4 +167,5 @@ if __name__ == "__main__":
     for record in Gateway(attempts=a.attempts).batch(a.names):
         # Never log retrieved text, signed URLs or original request headers.
         data = record.pop("data")
-        print(json.dumps(dict(record, response_hash=digest(data) if data else None)))
+        print(json.dumps(dict(record, response_hash=digest(data) if data else None,
+                              probe=probe_score(record["operation"], data))))

@@ -70,3 +70,10 @@ class Contracts(unittest.TestCase):
         output = run([Abstainer()], 1)
         self.assertEqual(len(output["actions"]), 24)
         self.assertEqual(output["grading"]["counts"]["abstentions"], 2)
+
+    def test_public_anchor(self):
+        from webbench.vendors import probe_score, TARGET
+        docs = [{"url": TARGET+".invalid"}, {"url": TARGET+"?ref=abc"}]
+        self.assertEqual(probe_score("search", docs)["reciprocal_rank_at_5"], .5)
+        self.assertTrue(probe_score("scrape", [{"text": "# Example Domains"}])["heading_present"])
+        self.assertIsNone(probe_score("search", None))
