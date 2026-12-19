@@ -1,0 +1,27 @@
+name: Public retrieval study
+"on":
+  push:
+    branches: [webbench]
+    paths: [.github/workflows/public-study.yml]
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: startsWith(github.event.head_commit.message, 'Run one keyless retrieval study on twelve public packaging documents')
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install 'httpx==0.28.1' 'lxml>=5.4,<7'
+      - run: python -m unittest tests.test_public_study
+      - run: python -m webbench.public_study --live
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-study
+          path: .local/public-study.json
+          if-no-files-found: error
