@@ -28,6 +28,8 @@ ANCHORS = {
     751: ("24-Jul-2024", "packages.wheels.hashes", "pylock.spam.toml"),
 }
 PREFIX = {"html": "", "jina": "https://r.jina.ai/", "markdown": "https://markdown.new/"}
+REPEAT = {"html": "", "defuddle": "https://defuddle.md/", "markdown": PREFIX["markdown"]}
+COHORTS = {"pep-anchors-v1": PREFIX, "pep-anchors-v2": REPEAT}
 ORIGIN = "https://peps.python.org"
 AGENT = "WebBenchStudy/1.0 (+https://github.com/anuraag45/scraper/tree/webbench)"
 WINDOW = 16384
@@ -67,7 +69,9 @@ def request(client, number, provider):
     record = dict(pep=number, provider=provider, source=source, status=None,
                   at=datetime.now(timezone.utc).isoformat(), error=None)
     try:
-        with client.stream("GET", PREFIX[provider]+source) as response:
+        target = ("https://defuddle.md/"+source.removeprefix("https://")
+                  if provider == "defuddle" else PREFIX[provider]+source)
+        with client.stream("GET", target) as response:
             record["status"] = response.status_code
             if response.status_code != 200:
                 record["error"] = "http"
@@ -93,7 +97,7 @@ def request(client, number, provider):
     return record
 
 
-def collect(client, delay=time.sleep):
+def collect(client, delay=time.sleep, protocol="pep-anchors-v1"):
     policy = client.get(ORIGIN+"/robots.txt")
     robots = RobotFileParser()
     if policy.status_code == 200:
@@ -103,7 +107,7 @@ def collect(client, delay=time.sleep):
     else:
         raise ValueError("robots policy unavailable")
     rows, blocked = [], set()
-    names = list(PREFIX)
+    names = list(COHORTS[protocol])
     for i, n in enumerate(ANCHORS):
         if not robots.can_fetch(AGENT, url(n)):
             raise ValueError("source opted out")
@@ -121,7 +125,7 @@ def collect(client, delay=time.sleep):
                     blocked.update(names)
         # At least four seconds between calls to the same gateway, even across rotations.
         delay(4)
-    return dict(protocol="pep-anchors-v1", revision=os.getenv("GITHUB_SHA"),
+    return dict(protocol=protocol, revision=os.getenv("GITHUB_SHA"),
                 run=os.getenv("GITHUB_RUN_ID"), robots=policy.status_code,
                 anchors={str(n): list(a) for n, a in ANCHORS.items()}, rows=rows)
 
@@ -129,10 +133,11 @@ def collect(client, delay=time.sleep):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--protocol", choices=COHORTS, default="pep-anchors-v2")
+    args = parser.parse_args()
     with httpx.Client(headers={"User-Agent": AGENT}, timeout=20, follow_redirects=False,
                       trust_env=False) as client:
-        result = collect(client)
+        result = collect(client, protocol=args.protocol)
     Path(".local").mkdir(exist_ok=True)
     Path(".local/public-study.json").write_text(json.dumps(result, indent=2)+"\n")
 

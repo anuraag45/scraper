@@ -32,3 +32,14 @@ quality, semantic comprehension, long-run uptime, billing or model accuracy.
 Provider interfaces: [Jina Reader](https://jina.ai/reader/) and
 [Markdown.new](https://markdown.new/). Both document keyless access. Keep
 manual reruns infrequent and recheck the current limits.
+
+## Amendment before second trial
+
+In the [first run](https://github.com/anuraag45/scraper/actions/runs/50458768075),
+Jina returned 401. Skip the remaining 11 requests and exclude it from the
+ranking. Preserve the original measurements. In a separate matched second
+trial replace Jina with [Defuddle](https://defuddle.md/) using its documented
+keyless GET interface. Repeat HTML and Markdown.new with unchanged timing,
+anchors, case order and thresholds. Do not pool runs. A service with skipped
+observations is excluded from paired inference. The first trial may have
+warmed caches. The change was motivated by access, not observed accuracy.

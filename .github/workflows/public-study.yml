@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   sample:
-    if: startsWith(github.event.head_commit.message, 'Run one keyless retrieval study on twelve public packaging documents')
+    if: startsWith(github.event.head_commit.message, 'Compare Defuddle and Markdown.new on the same PEP sample')
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
       - run: pip install 'httpx==0.28.1' 'lxml>=5.4,<7'
       - run: python -m unittest tests.test_public_study
-      - run: python -m webbench.public_study --live
+      - run: python -m webbench.public_study --live --protocol pep-anchors-v2
       - uses: actions/upload-artifact@v4
         with:
           name: public-study
