@@ -65,7 +65,7 @@ function render(report) {
     summary.replaceChildren();
     for (const row of report.summary) {
         const tr = document.createElement('tr');
-        for (const value of [row.provider, `${row.successful}/${row.attempts}`, row.median_ms === null ? '—' : `${Math.round(row.median_ms)} ms`, row.literal_coverage === null ? '—' : `${Math.round(row.literal_coverage * 100)}%`]) {
+        for (const value of [row.provider, `${row.successful}/${row.attempts}`, row.median_ms === null ? '—' : `${Math.round(row.median_ms)} ms`, row.median_retained_bytes === null ? '—' : Math.round(row.median_retained_bytes), row.literal_coverage === null ? '—' : `${Math.round(row.literal_coverage * 100)}%`]) {
             const td = document.createElement('td');
             td.textContent = value;
             tr.append(td);
@@ -141,6 +141,31 @@ get('delete-run').onclick = async () => {
     } catch (error) { showError(error); }
 };
 
+get('reuse').onclick = () => {
+    const config = current.config;
+    get('urls').value = config.urls.join('\n');
+    get('objective').value = config.objective;
+    get('expected').value = JSON.stringify(config.expected, null, 2);
+    get('deadline').value = config.deadline_ms;
+    get('budget').value = config.text_budget;
+    get('repetitions').value = config.repetitions;
+    get('reliability').value = config.minimum_reliability;
+    get('coverage').value = config.minimum_coverage;
+    for (const box of document.querySelectorAll('[name=provider]')) box.checked = config.providers.includes(box.value);
+    get('authorized').checked = false;
+    get('urls').focus();
+};
+
+get('compare-run').onclick = async () => {
+    if (!get('baseline').value) { showError(new Error('Choose a previous completed run.')); return; }
+    try {
+        const params = new URLSearchParams({before:get('baseline').value, after:current.id});
+        const comparison = await (await api('compare?' + params)).json();
+        get('comparison').hidden = false;
+        get('comparison').textContent = JSON.stringify(comparison, null, 2);
+    } catch (error) { showError(error); }
+};
+
 get('availability').onclick = async () => {
     try {
         const result = await (await api('providers')).json();
@@ -153,12 +178,14 @@ get('history-button').onclick = async () => {
         const runs = await (await api('runs')).json();
         get('history').hidden = false;
         get('history-list').replaceChildren();
+        get('baseline').replaceChildren(new Option('Choose baseline', ''));
         for (const run of runs) {
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = `${new Date(run.started * 1000).toLocaleString()} · ${run.state}`;
             button.onclick = () => refresh(run.id);
             get('history-list').append(button);
+            if (run.state === 'completed') get('baseline').append(new Option(new Date(run.started * 1000).toLocaleString(), run.id));
         }
         if (!runs.length) get('history-list').textContent = 'No private runs yet.';
     } catch (error) { showError(error); }
@@ -176,5 +203,9 @@ function download(blob, filename) {
 get('report-json').onclick = () => download(new Blob([JSON.stringify(current, null, 2)], {type: 'application/json'}), 'webbench-live.json');
 get('report-csv').onclick = async () => {
     try { download(await (await api('runs/' + current.id + '/csv')).blob(), 'webbench-live.csv'); }
+    catch (error) { showError(error); }
+};
+get('report-pdf').onclick = async () => {
+    try { download(await (await api('runs/' + current.id + '/pdf')).blob(), 'webbench-live.pdf'); }
     catch (error) { showError(error); }
 };

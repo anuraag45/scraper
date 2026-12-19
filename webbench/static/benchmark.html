@@ -35,10 +35,16 @@
 <section id="workspace" hidden>
 <h2>Execution progress</h2><p id="progress" role="status"></p><button id="cancel-run" type="button">Cancel run</button>
 <button id="report-json" type="button">Download JSON</button><button id="report-csv" type="button">Download CSV</button>
+<button id="report-pdf" type="button">Download PDF</button>
 <button id="delete-run" type="button">Delete run</button>
+<button id="reuse" type="button">Reuse configuration</button>
 <h2>Provider comparison</h2>
-<div class="scroll"><table><thead><tr><th>Path</th><th>Successful</th><th>Median latency</th><th>Literal coverage</th></tr></thead><tbody id="summary"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Path</th><th>Successful</th><th>Median latency</th><th>Median text bytes</th><th>Literal coverage</th></tr></thead><tbody id="summary"></tbody></table></div>
 <p id="recommendation"></p>
+<h2>Compare historical runs</h2>
+<p>Load private history, then compare the current completed run with an earlier run using the same settings.</p>
+<div class="bar"><select id="baseline" aria-label="Baseline run"><option value="">Choose baseline</option></select><button type="button" id="compare-run">Compare</button></div>
+<pre id="comparison" hidden></pre>
 <h2>Evidence</h2><div id="jobs"></div><pre id="evidence" aria-live="polite"></pre>
 </section>
 <p id="error" role="alert"></p>

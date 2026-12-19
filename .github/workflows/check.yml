@@ -37,6 +37,8 @@ jobs:
           mkdir -p .local
           python -m webbench run --out .local/run.json
           python -m webbench replay .local/run.json
+          python -m webbench.fixture_lab --out .local/text-fixtures-v1.json
+          cmp experiments/text-fixtures-v1.json .local/text-fixtures-v1.json
           python scripts/public_export.py
           python -m scripts.static_site
       - run: python -m playwright install --with-deps chromium

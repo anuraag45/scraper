@@ -2,6 +2,7 @@
 import json
 import os
 import random
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,9 @@ ENDPOINTS = {
     "parallel": ("search", "https://api.parallel.ai/v1/search"),
     "tinyfish": ("browser", "https://agent.tinyfish.ai/v1/automation/run-sse"),
     "openai": ("model", "https://api.openai.com/v1/chat/completions"),
+    "anthropic": ("model", "https://api.anthropic.com/v1/messages"),
+    "gemini": ("model", "https://generativelanguage.googleapis.com/v1beta/models"),
+    "local": ("model", "http://127.0.0.1:11434/v1/chat/completions"),
 }
 
 
@@ -44,8 +48,18 @@ def normalize(name, raw):
                     return [{"url": TARGET, "text": json.dumps(event["result"])}]
         raise ValueError("missing completion")
     doc = json.loads(raw)
-    if name == "openai":
+    if name in ("openai", "local"):
         return json.loads(doc["choices"][0]["message"]["content"])
+    if name == "anthropic":
+        if doc.get("stop_reason") in ("max_tokens", "refusal", "tool_use"):
+            raise ValueError("incomplete model decision")
+        return json.loads("".join(part["text"] for part in doc["content"] if part["type"] == "text"))
+    if name == "gemini":
+        candidate = doc["candidates"][0]
+        if candidate.get("finishReason") not in (None, "STOP"):
+            raise ValueError("incomplete model decision")
+        return json.loads("".join(part["text"] for part in candidate["content"]["parts"]
+                                  if "text" in part and not part.get("thought")))
     if name == "firecrawl":
         if doc["success"] is not True:
             raise ValueError("scrape failed")
@@ -94,10 +108,16 @@ class Gateway:
 
     def call(self, name, model_body=None):
         operation, url = ENDPOINTS[name]
-        if name == "openai":
+        if operation == "model":
             body = model_body
             if not body:
                 raise ValueError("model input required")
+            if name == "gemini":
+                body = dict(body)
+                model = body.pop("model", "")
+                if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}", model):
+                    raise ValueError("invalid Gemini model identifier")
+                url += f"/{model}:generateContent"
         else:
             body = payload(name)
         record = dict(provider=name, operation=operation, request_id=uuid4().hex,
@@ -105,11 +125,24 @@ class Gateway:
                       fingerprint=digest([url, body]), usd=None, status=None, attempts=0,
                       error=None, data=None)
         key = os.getenv(name.upper()+"_API_KEY")
-        if self.transport is None and (not key or os.getenv("WEBBENCH_LIVE") != "yes"):
-            raise PermissionError("requires explicit live opt-in and key")
+        if self.transport is None:
+            if name == "local":
+                if os.getenv("WEBBENCH_LOCAL_MODEL") != "yes" or "cloud" in str(body.get("model", "")).lower():
+                    raise PermissionError("requires a local-only model opt-in")
+            elif not key or os.getenv("WEBBENCH_LIVE") != "yes":
+                raise PermissionError("requires explicit live opt-in and key")
         key = key or "fixture"
         headers = ({"Authorization": "Bearer "+key} if name in ("openai", "tavily", "firecrawl")
                    else {"x-api-key": key})
+        if name == "anthropic":
+            headers["anthropic-version"] = "2026-10-21"
+            workspace = os.getenv("ANTHROPIC_WORKSPACE_ID")
+            if workspace:
+                headers["anthropic-workspace-id"] = workspace
+        if name == "gemini":
+            headers = {"x-goog-api-key": key}
+        if name == "local":
+            headers = {"Authorization": "Bearer ollama"}
         start = time.monotonic()
         with self.lanes[name], httpx.Client(timeout=self.timeout, transport=self.transport,
                                             follow_redirects=False, trust_env=False) as client:
@@ -144,6 +177,9 @@ class Gateway:
                                     raise ValueError("oversize")
                                 raw.extend(chunk)
                             record.update(data=normalize(name, raw), error=None)
+                            if operation == "model":
+                                meta = json.loads(raw)
+                                record["usage"] = meta.get("usage") or meta.get("usageMetadata")
                     except httpx.TimeoutException:
                         record["error"] = "timeout"
                     except httpx.HTTPError:
@@ -159,7 +195,7 @@ class Gateway:
 if __name__ == "__main__":
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("names", nargs="+", choices=list(ENDPOINTS)[:-1])
+    p.add_argument("names", nargs="+", choices=[name for name, (operation, _) in ENDPOINTS.items() if operation != "model"])
     p.add_argument("--attempts", required=True, type=int)
     a = p.parse_args()
     if not 1 <= a.attempts <= 20:

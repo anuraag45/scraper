@@ -66,15 +66,22 @@ Example request body to `POST /api/v1/live/runs`:
 
 Use `Idempotency-Key` per submission and poll `/api/v1/live/runs/{id}/status`.
 Get complete evidence at `/api/v1/live/runs/{id}` or download
-`/api/v1/live/runs/{id}/report` and `/api/v1/live/runs/{id}/csv`. Public mode
+`/api/v1/live/runs/{id}/report`, `/api/v1/live/runs/{id}/csv` and `/api/v1/live/runs/{id}/pdf`. Public mode
 does not grant access to another browser's run. Use the Delete action or
 `POST /api/v1/live/runs/{id}/delete` after completion to remove a run.
+Use `POST /api/v1/live/runs/{id}/rerun` to enqueue the recorded configuration
+under the same quota and idempotency policy. Compare two completed, matching
+runs via `GET /api/v1/live/compare?before=ID&after=ID`. The response contains
+matched success and latency observations, literal coverage and content hash
+changes. Small samples are descriptive and cannot support statistical incident
+classification. The existing synthetic drift harness supplies paired inference
+for sufficiently large controlled cohorts.
 
 Run public browser verification with `python -m scripts.public_browser --url
 https://<verified-preview-host>` after deploying. The default invocation uses
 an offline fixture and is safe for CI. The `--live` flag exercises a real URL
 on a local preview. Browser tests verify that a visitor can run a benchmark,
-reload history, reject local URLs, inspect evidence, download both formats, and
+reload history, reject local URLs, inspect evidence, download all three formats, and
 that a second browser cannot read another workspace's run.
 
 Free web service instances can sleep, and free plan quota exhaustion can suspend

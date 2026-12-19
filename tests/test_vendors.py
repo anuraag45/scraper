@@ -70,6 +70,58 @@ class Contracts(unittest.TestCase):
         output = run([Abstainer()], 1)
         self.assertEqual(len(output["actions"]), 24)
         self.assertEqual(output["grading"]["counts"]["abstentions"], 2)
+        self.assertEqual(len(output["selection_summary"]), 6)
+
+    def test_independent_judge_contracts_and_calibration(self):
+        row = dataset()["calibration-research-01"]
+        verdict = dict(verdict="pass", refs=["s0"], confidence=.8)
+        raw = json.dumps(verdict)
+
+        def handle(req):
+            body = json.loads(req.content)
+            self.assertNotIn("tools", body)
+            if req.url.host == "api.anthropic.com":
+                self.assertEqual(req.headers["anthropic-version"], "2026-10-21")
+                self.assertIn("system", body)
+                self.assertEqual(body["max_tokens"], 512)
+                return httpx.Response(200, json={"content": [{"type":"text", "text":raw}], "stop_reason":"end_turn",
+                                                "usage":{"input_tokens":10, "output_tokens":5}})
+            if req.url.host == "generativelanguage.googleapis.com":
+                self.assertEqual(req.url.path, "/v1beta/models/gemini-test:generateContent")
+                self.assertIn("x-goog-api-key", req.headers)
+                self.assertEqual(body["generationConfig"]["responseMimeType"], "application/json")
+                return httpx.Response(200, json={"candidates":[{"finishReason":"STOP", "content":{"parts":[{"text":raw}]}}],
+                                                "usageMetadata":{"promptTokenCount":10}})
+            self.assertEqual(req.url.host, "127.0.0.1")
+            self.assertEqual(body["max_tokens"], 1024)
+            return httpx.Response(200, json={"choices":[{"message":{"content":raw}}]})
+
+        gateway = mock(handle, 30)
+        models = [Chat(name, gateway) for name in ("anthropic:claude-test", "gemini:gemini-test", "local:model:latest")]
+        report = panel(models, [(row, {}, True)])
+        for result in report["calibration"]["models"].values():
+            self.assertAlmostEqual(result["brier"], .04)
+            self.assertAlmostEqual(result["ece"], .2)
+            self.assertEqual(result["accuracy"], 1)
+        self.assertEqual(len(report["calibration"]["pairwise"]), 3)
+        self.assertTrue(all(pair["agreement"] == 1 for pair in report["calibration"]["pairwise"]))
+        with self.assertRaises(ValueError):
+            Chat("gemini:../bad", gateway).ask("JSON", {})
+
+    def test_matched_judge_sensitivity(self):
+        from webbench.judge import sensitivity
+
+        class StableJudge:
+            name = "fixture"
+
+            def ask(self, instruction, data):
+                return {"verdict": "pass", "refs": ["s0"], "confidence": 1.0}
+
+        row = dataset()["calibration-research-01"]
+        report = sensitivity([StableJudge()], [(row, {}, True)])
+        self.assertEqual(len(report["observations"]), 6)
+        self.assertEqual(len(report["matched"]), 5)
+        self.assertTrue(all(row["verdict_consistency"] == 1 for row in report["matched"]))
 
     def test_public_anchor(self):
         from webbench.vendors import probe_score, TARGET

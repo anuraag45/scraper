@@ -196,9 +196,14 @@ def report(run, principal="operator", include_text=True):
         completed = len(good)
         latency = statistics.median(r["ms"] for r in good) if good else None
         coverage = (sum(r["literal_coverage"] for r in good) / len(cohort) if config["expected"] else None)
+        retained = [r["retained_bytes"] for r in good if "retained_bytes" in r]
+        deadline_hits = sum(r["ms"] <= config["deadline_ms"] for r in good)
         summary.append(dict(provider=provider, attempts=len(cohort), successful=completed,
                             success_rate=completed / len(cohort), median_ms=latency,
-                            literal_coverage=coverage, factual_accuracy=None, vendor_cost_usd=None))
+                            deadline_success_rate=deadline_hits / len(cohort),
+                            median_retained_bytes=statistics.median(retained) if retained else None,
+                            literal_coverage=coverage, factual_accuracy=None, vendor_cost_usd=0.0,
+                            total_cost_usd=None))
     eligible = [r for r in summary if r["successful"] >= 2 and r["median_ms"] is not None
                 and r["success_rate"] >= config["minimum_reliability"]
                 and (r["literal_coverage"] is None or r["literal_coverage"] >= config["minimum_coverage"])]
@@ -265,6 +270,38 @@ def download_report(run: str, principal: str = Depends(live_access.access)):
                     headers={"Content-Disposition": 'attachment; filename="webbench-live.json"'})
 
 
+@router.get("/compare")
+def compare_runs(before: str, after: str, principal: str = Depends(live_access.access)):
+    previous = report(before, principal, include_text=False)
+    current = report(after, principal, include_text=False)
+    if previous["state"] != "completed" or current["state"] != "completed" or previous["config"] != current["config"]:
+        raise HTTPException(409, "compare completed runs with matching configurations")
+    pairs = []
+    for old, new in zip(previous["jobs"], current["jobs"], strict=True):
+        if (old["n"], old["provider"], old["source"]) != (new["n"], new["provider"], new["source"]):
+            raise HTTPException(409, "unmatched requests")
+        a, b = old["result"] or {}, new["result"] or {}
+        old_hash, new_hash = a.get("sha256"), b.get("sha256")
+        coverage_a, coverage_b = a.get("literal_coverage"), b.get("literal_coverage")
+        pairs.append(dict(source=old["source"], provider=old["provider"], before_state=old["state"], after_state=new["state"],
+                          before_ms=a.get("ms"), after_ms=b.get("ms"), before_coverage=coverage_a, after_coverage=coverage_b,
+                          content_changed=(old_hash != new_hash) if old_hash and new_hash else None,
+                          success_delta=int(new["state"] == "done")-int(old["state"] == "done")))
+    return dict(before=before, after=after, pairs=pairs,
+                observed_regressions=sum(p["success_delta"] < 0 for p in pairs),
+                changed_content=sum(p["content_changed"] is True for p in pairs),
+                limitation="Matched observations only. Sample sizes are too small for statistical incident classification or attribution.")
+
+
+@router.post("/runs/{run}/rerun", status_code=202)
+def rerun(run: str, request: Request, principal: str = Depends(live_access.access),
+          idempotency_key: str | None = Header(default=None, max_length=100)):
+    previous = report(run, principal, include_text=False)
+    config = LiveConfig.model_validate(previous["config"]).model_dump()
+    source = live_access.source_id(request) if live_access.public_mode() else "operator"
+    return report(enqueue(config, idempotency_key, principal, source), principal, include_text=False)
+
+
 @router.post("/runs/{run}/cancel")
 def cancel(run: str, principal: str = Depends(live_access.access)):
     with live_db.transaction() as conn:
@@ -292,6 +329,13 @@ def export_csv(run: str, principal: str = Depends(live_access.access)):
         writer.writerow([csv_safe(value) for value in (job["source"], job["provider"], job["state"],
                         result.get("ms"), result.get("literal_coverage"), result.get("error"))])
     return Response(output.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="webbench-live.csv"'})
+
+
+@router.get("/runs/{run}/pdf")
+def export_pdf(run: str, principal: str = Depends(live_access.access)):
+    from .live_reports import pdf_report
+    return Response(pdf_report(report(run, principal, include_text=False)), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="webbench-live.pdf"'})
 
 
 @router.post("/runs/{run}/delete")

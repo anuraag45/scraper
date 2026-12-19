@@ -34,7 +34,8 @@ and [security controls](SECURITY.md#public-preview).
    Confirm your access permission and select Run Benchmark.
 4. Inspect progress, the comparison table and each request's evidence. The
    workspace is created automatically and keeps your history private.
-5. Download JSON or CSV, reopen your history, or delete the run.
+5. Download JSON, CSV or PDF, reopen your history, compare matching completed
+   runs, or delete the run.
 
 In a real public-browser verification on December 19, 2026, both extraction
 paths retrieved the expected `Example Domains` heading from IANA. Direct HTTP
@@ -82,7 +83,7 @@ factual correctness or interpret the objective. Recommendations compare the
 observed eligible paths under the selected reliability and coverage thresholds.
 At least two successful requests are required before a recommendation is shown.
 The lab supports direct document text and LXML main-content text. Hosted vendor
-adapters, general structured extraction, PDF/sharing and full account recovery
+retrieval adapters, general structured extraction, expiring shares and full account recovery
 are future work. Infrastructure cost is currently unmeasured.
 
 The following screenshots are from a real local Chromium run against PEP 440.
@@ -132,6 +133,17 @@ The cheapest ratio here hides many failures. These are local algorithms and
 hypothetical unit prices. No measured vendor savings or claims about LLM preferences.
 
 [Study and failure analysis](docs/research/results.md) · [Machine-readable findings](experiments/findings.json) · [Protocol](docs/research/protocol.md)
+
+A separate [60-case static extraction stress suite](docs/research/text-fixtures-v1.md)
+tests disjoint layout families, international text, missing values, negation and
+embedded instructions. The 120 measured fixture observations expose literal
+coverage and distractor failures independently of the original routing study.
+
+The [optional model evaluation harness](docs/providers.md) supports OpenAI,
+Anthropic, Gemini and loopback-compatible local models, with blind grading,
+calibration, disagreement, selection regret and a matched bias protocol.
+The model contracts and calculations have offline tests. Hosted execution
+requires explicit opt-in and confirmed free or authorized spending.
 
 ![Routing report from a completed Chromium CI run](docs/dashboard.png)
 

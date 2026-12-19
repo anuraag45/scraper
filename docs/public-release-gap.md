@@ -49,7 +49,12 @@ attempt was corrected by explicitly configuring the Mozilla CA bundle without
 relaxing hostname verification. The deployed source revision for the successful
 browser test was `986da2156a7148fdfa3cbd524801cd4a6ad99bfd`.
 
-Remaining gaps include paid or credentialed providers and live judges, versioned
-human review, new independent domain datasets, PDF and expiring report shares,
-persistent unattended schedules, full user account recovery, stronger infrastructure
-egress isolation for future browser providers, and measured production capacity.
+Follow-up implementation adds authenticated PDF reports, matched historical reruns
+and content-change comparisons, model contracts for OpenAI, Anthropic, Gemini and
+local endpoints, confidence calibration and controlled bias perturbations, and
+a separately seeded 60-case static stress suite. These augment the interactive
+release and the original evidence. Remaining gaps include credentialed retrieval
+providers and live model measurements, versioned human review, independently
+verified real-domain datasets, expiring report shares, unattended per-user live
+schedules, full user account recovery, stronger infrastructure isolation for
+browser providers, and measured broad production capacity.

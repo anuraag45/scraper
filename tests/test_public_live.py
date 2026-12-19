@@ -68,7 +68,7 @@ class PublicWorkflow(unittest.TestCase):
         run = first.json()["id"]
         self.assertNotEqual(run, second.json()["id"])
         self.assertEqual(self.submit(self.first).json()["id"], run)
-        for suffix in ("", "/status", "/report", "/csv"):
+        for suffix in ("", "/status", "/report", "/csv", "/pdf"):
             self.assertEqual(self.second.get(self.path+"/"+run+suffix).status_code, 404)
         for suffix in ("/cancel", "/delete"):
             self.assertEqual(self.second.post(self.path+"/"+run+suffix, json={}, headers=self.origin).status_code, 404)
@@ -96,6 +96,9 @@ class PublicWorkflow(unittest.TestCase):
             self.assertEqual(report["summary"][0]["literal_coverage"], 1)
             self.assertIsNone(report["summary"][0]["factual_accuracy"])
         self.assertEqual(self.first.get(self.path+"/"+run+"/csv").status_code, 200)
+        pdf = self.first.get(self.path+"/"+run+"/pdf")
+        self.assertEqual(pdf.headers["content-type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF-"))
         self.assertEqual(self.first.post(self.path+"/"+run+"/delete", json={}, headers=self.origin).status_code, 200)
         self.assertEqual(self.first.get(self.path+"/"+run).status_code, 404)
 
@@ -112,6 +115,27 @@ class PublicWorkflow(unittest.TestCase):
         self.session(self.second)
         with patch.object(live_access, "GLOBAL_JOBS", 8):
             self.assertEqual(self.submit(self.second, "global").status_code, 429)
+
+    def test_matched_history_and_rerun(self):
+        self.session(self.first)
+        self.session(self.second)
+        before = self.submit(self.first).json()["id"]
+        with patch.object(live_lab, "retrieve_isolated", side_effect=lambda *args: dict(result(*args), sha256="old")), \
+             patch.object(live_lab.time, "sleep"):
+            self.assertTrue(live_lab.work())
+            self.assertTrue(live_lab.work())
+        response = self.first.post(self.path+"/"+before+"/rerun", json={}, headers={**self.origin,"Idempotency-Key":"repeat"})
+        self.assertEqual(response.status_code, 202, response.text)
+        after = response.json()["id"]
+        with patch.object(live_lab, "retrieve_isolated", side_effect=[{"error": "timeout", "ms": 100},
+                {"text":"Example Domain", "error":None, "ms":15, "sha256":"new"}]), patch.object(live_lab.time, "sleep"):
+            self.assertTrue(live_lab.work())
+            self.assertTrue(live_lab.work())
+        path = f"/api/v1/live/compare?before={before}&after={after}"
+        data = self.first.get(path).json()
+        self.assertEqual(data["observed_regressions"], 1)
+        self.assertEqual(data["changed_content"], 1)
+        self.assertEqual(self.second.get(path).status_code, 404)
 
     def test_auth_and_boundaries(self):
         self.assertEqual(self.first.get(self.path).status_code, 401)

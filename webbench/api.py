@@ -118,7 +118,10 @@ def ready():
 @app.get(prefix+"/providers")
 def providers():
     return {**{k: dict(mode="synthetic", units=v, suites=list(SUITES)) for k, v in UNITS.items()},
-            **{k: dict(mode="probe only", operation=v[0]) for k, v in ENDPOINTS.items()}}
+            **{k: dict(mode="probe only", operation=v[0], public_available=False,
+                       availability="operator-only local model" if k == "local" else "requires credentials and operator opt-in") for k, v in ENDPOINTS.items()},
+            **{k: dict(mode="live", operation="document text", public_available=live_lab.enabled(),
+                       label=v) for k, v in live_lab.PROVIDERS.items()}}
 
 
 @app.get(prefix+"/providers/{name}")
@@ -139,6 +142,12 @@ def benchmark(name: str):
 @app.get(prefix+"/datasets")
 def datasets():
     return manifest()
+
+
+@app.get(prefix+"/datasets/text-fixtures-v1")
+def independent_fixtures():
+    path = Path(__file__).resolve().parents[1]/"experiments"/"text-fixtures-v1.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @app.post(prefix+"/runs", status_code=202)

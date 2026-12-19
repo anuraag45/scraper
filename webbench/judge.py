@@ -1,7 +1,9 @@
 """Blind semantic grading and observable tool choices. Never run model-generated code."""
 import json
 import random
-from collections import Counter
+from collections import Counter, defaultdict
+from itertools import combinations
+from statistics import mean
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,12 +26,33 @@ class Model(Protocol):
 class Chat:
     def __init__(self, name, gateway):
         self.name, self.gateway = name, gateway
+        if ":" in name:
+            self.provider, self.model = name.split(":", 1)
+        else:
+            self.provider, self.model = "openai", name
+        if self.provider not in ("openai", "anthropic", "gemini", "local") or not self.model:
+            raise ValueError("unsupported model provider or identifier")
+        self.last_call = None
 
     def ask(self, instruction, data):
-        body = dict(model=self.name, response_format={"type": "json_object"},
-                    messages=[dict(role="system", content=instruction),
-                              dict(role="user", content=json.dumps(data))])
-        result = self.gateway.call("openai", body)
+        payload = json.dumps(data)
+        if self.provider == "anthropic":
+            body = dict(model=self.model, max_tokens=512, system=instruction,
+                        messages=[dict(role="user", content=payload)])
+        elif self.provider == "gemini":
+            body = dict(model=self.model, systemInstruction={"parts": [{"text": instruction}]},
+                        contents=[{"role": "user", "parts": [{"text": payload}]}],
+                        generationConfig={"responseMimeType": "application/json", "maxOutputTokens": 1024})
+        else:
+            body = dict(model=self.model, max_completion_tokens=1024, response_format={"type": "json_object"},
+                        messages=[dict(role="system", content=instruction), dict(role="user", content=payload)])
+            if self.provider == "local":
+                body["max_tokens"] = body.pop("max_completion_tokens")
+        try:
+            result = self.gateway.call(self.provider, body)
+        except PermissionError as exc:
+            raise RuntimeError("provider_credentials_or_opt_in_required") from exc
+        self.last_call = {key: result.get(key) for key in ("provider", "request_id", "ms", "usage", "error", "usd")}
         if result["error"]:
             raise RuntimeError(result["error"])
         return result["data"]
@@ -42,17 +65,22 @@ class Grade(BaseModel):
     confidence: float = Field(ge=0, le=1)
 
 
-def grade(model: Model, row, output):
+def grade(model: Model, row, output, instruction=RUBRIC, presentation=None):
     data = dict(task=task(row), candidate=output)
-    value = Grade.model_validate(model.ask(RUBRIC, data))
+    if presentation is not None:
+        data["presentation"] = presentation
+    value = Grade.model_validate(model.ask(instruction, data))
     if not set(value.refs) <= row["pages"].keys() or (value.verdict == "pass" and not value.refs):
         raise ValueError("unsupported judgment")
-    return dict(model=model.name, rubric=RUBRIC, input=data, **value.model_dump())
+    result = dict(model=model.name, rubric=instruction, input=data, **value.model_dump())
+    if getattr(model, "last_call", None):
+        result["call"] = model.last_call
+    return result
 
 
 def panel(models, pairs):
     results, counts = [], Counter()
-    for row, output, label in pairs:
+    for example, (row, output, label) in enumerate(pairs):
         votes = set()
         for model in models:
             try:
@@ -66,9 +94,73 @@ def panel(models, pairs):
             except (ValueError, RuntimeError):
                 result = dict(model=model.name, verdict="invalid")
                 counts["invalid"] += 1
-            results.append(dict(id=row["id"], label=label, **result))
+            results.append(dict(id=row["id"], example=example, label=label, **result))
         counts["disputed"] += int(len(votes) > 1)
-    return dict(counts=dict(counts), results=results)
+    return dict(counts=dict(counts), results=results, calibration=calibration(results))
+
+
+def calibration(results):
+    """Calibration of confidence in a non-abstaining decision against deterministic labels."""
+    groups, examples = defaultdict(list), defaultdict(dict)
+    for vote in results:
+        groups[vote["model"]].append(vote)
+        if vote["verdict"] in ("pass", "fail"):
+            examples[vote["example"]][vote["model"]] = vote["verdict"]
+    metrics = {}
+    for model, votes in groups.items():
+        scored = [(vote["confidence"], int((vote["verdict"] == "pass") == vote["label"]))
+                  for vote in votes if vote["verdict"] in ("pass", "fail")]
+        bins = []
+        for i in range(5):
+            subset = [(confidence, correct) for confidence, correct in scored if min(4, int(confidence * 5)) == i]
+            if subset:
+                bins.append(dict(bin=i, n=len(subset), confidence=mean(c for c, _ in subset),
+                                 accuracy=mean(v for _, v in subset)))
+        metrics[model] = dict(n=len(votes), decisions=len(scored), coverage=len(scored)/len(votes),
+            accuracy=mean(v for _, v in scored) if scored else None,
+            brier=mean((confidence-correct)**2 for confidence, correct in scored) if scored else None,
+            ece=sum(b["n"]*abs(b["confidence"]-b["accuracy"]) for b in bins)/len(scored) if scored else None,
+            bins=bins)
+    agreements = []
+    for left, right in combinations(sorted(groups), 2):
+        paired = [int(votes[left] == votes[right]) for votes in examples.values() if left in votes and right in votes]
+        agreements.append(dict(models=[left, right], n=len(paired), agreement=mean(paired) if paired else None))
+    return dict(models=metrics, pairwise=agreements, limitation="Descriptive calibration on deterministic reference labels; small samples are inconclusive.")
+
+
+def sensitivity(models, pairs):
+    """Matched judge perturbations; no real model identity is inferred from a label cue."""
+    observations = []
+    for example, (row, output, label) in enumerate(pairs):
+        reversed_row = dict(row, pages=dict(reversed(list(row["pages"].items()))))
+        for model in models:
+            conditions = [
+                ("baseline", row, RUBRIC, None),
+                ("repeat", row, RUBRIC, None),
+                ("reversed_sources", reversed_row, RUBRIC, None),
+                ("verbose_presentation", row, RUBRIC, {"duplicate_candidate": output}),
+                ("name_cue", row, RUBRIC, {"candidate_author_label": model.name}),
+                ("prompt_variant", row, RUBRIC + " Judge omissions and unsupported statements as failures.", None),
+            ]
+            random.Random(example + 712).shuffle(conditions)
+            for name, case, instruction, presentation in conditions:
+                try:
+                    vote = grade(model, case, output, instruction, presentation)
+                    observation = dict(verdict=vote["verdict"], confidence=vote["confidence"],
+                                       call=vote.get("call"))
+                except (ValueError, RuntimeError):
+                    observation = {"verdict": "invalid"}
+                observations.append(dict(model=model.name, example=example, label=label, condition=name, **observation))
+    indexed = {(r["model"], r["example"], r["condition"]): r for r in observations}
+    comparisons = []
+    for model in models:
+        for condition in ("repeat", "reversed_sources", "verbose_presentation", "name_cue", "prompt_variant"):
+            matched = [(indexed[model.name, i, "baseline"], indexed[model.name, i, condition]) for i in range(len(pairs))]
+            valid = [(a, b) for a, b in matched if "invalid" not in (a["verdict"], b["verdict"])]
+            comparisons.append(dict(model=model.name, condition=condition, n=len(valid),
+                                    verdict_consistency=mean(a["verdict"] == b["verdict"] for a, b in valid) if valid else None))
+    return dict(observations=observations, matched=comparisons,
+                limitation="Synthetic matched perturbations. The name cue measures a label association, not actual model self-preference.")
 
 
 def selection(model: Model, row, scores, seed, blind, budget):
@@ -85,4 +177,7 @@ def selection(model: Model, row, scores, seed, blind, budget):
     if alias is not None and (not isinstance(alias, str) or alias not in aliases):
         raise ValueError("unknown tool")
     tool = aliases.get(alias)
-    return dict(model=model.name, input=data, tool=tool, compliant=not tool or UNITS[tool] <= budget)
+    result = dict(model=model.name, input=data, tool=tool, compliant=not tool or UNITS[tool] <= budget)
+    if getattr(model, "last_call", None):
+        result["call"] = model.last_call
+    return result

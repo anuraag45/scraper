@@ -57,6 +57,11 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
         with page.expect_download() as download:
             page.locator("#report-csv").click()
         assert download.value.suggested_filename == "webbench-live.csv"
+        with page.expect_download() as download:
+            page.locator("#report-pdf").click()
+        assert Path(download.value.path()).read_bytes().startswith(b"%PDF-")
+        if real:
+            Path(".local/public-benchmark-report.pdf").write_bytes(Path(download.value.path()).read_bytes())
         cookie = next(c for c in visitor.cookies() if c["name"] == "webbench_workspace")
         assert cookie["httpOnly"] and cookie["secure"] and cookie["sameSite"] == "Strict"
         run = report["id"]

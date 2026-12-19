@@ -19,6 +19,9 @@ and access permissions before any live use. Never compare these signals directly
 | parallel | Search | PARALLEL_API_KEY | [v1 search](https://docs.parallel.ai/api-reference/search/web) |
 | tinyfish | Browser | TINYFISH_API_KEY | [TinyAgent tutorial](https://docs.tinyfish.ai/) |
 | openai | JSON chat | OPENAI_API_KEY | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) |
+| anthropic | JSON decision from Messages | ANTHROPIC_API_KEY | [Messages](https://platform.claude.com/docs/en/api/messages/create) |
+| gemini | JSON generation | GEMINI_API_KEY | [Generate content](https://ai.google.dev/api/generate-content) |
+| local | Loopback OpenAI-compatible model | WEBBENCH_LOCAL_MODEL=yes | [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility) |
 
 Fixture tests use handwritten minimal envelopes. They test parsing and
 selected request fields, not provider availability, pricing, terms or quality.
@@ -45,6 +48,19 @@ conditions, subject to the attempt cap including retries. Supply multiple
 model IDs before the flags to assess disagreement. Inspect .local/model-report.json.
 The protocol varies evidence, order, aliases, budget and corrupted evidence.
 Only selected tools and constrained votes are requested. Calibration examples
-are deterministic synthetic labels. Identity masking does not prevent
-inference from descriptions. Verbosity, self-preference and prompt sensitivity
-are untested. Never infer live judge accuracy from the scripted abstainer test.
+are deterministic synthetic labels. The report includes decision coverage,
+agreement, Brier score and confidence calibration bins, as well as matched
+judge agreement and per-condition routing success, regret, violations and
+modeled units per successful task.
+
+Use provider-qualified identifiers for independent judges, such as
+`openai:MODEL_ID`, `anthropic:MODEL_ID`, or `gemini:MODEL_ID`. A local model may
+use `local:MODEL_TAG` with a confirmed fully downloaded local server listening
+on `127.0.0.1:11434`. Local mode requires `WEBBENCH_LOCAL_MODEL=yes` and rejects
+cloud-labelled model tags. Hosted calls require `WEBBENCH_LIVE=yes`, credentials
+and a verified spend or Free tier allowance. The optional `--judge-bias-study`
+flag adds matched repeats, reversed source order, duplicate presentation,
+candidate-author labels and prompt-variant checks under the same attempt cap.
+The name cue measures an association with a displayed label. All model-provider
+contracts and calibration calculations have offline fixture coverage. Real
+model calibration and bias findings require actual authorized model runs.

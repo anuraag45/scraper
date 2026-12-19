@@ -185,6 +185,24 @@ def check_robots(url, deadline):
         time.sleep(delay)
 
 
+def extract_text(raw, provider, budget):
+    document = html.fromstring(raw, parser=html.HTMLParser(no_network=True))
+    for node in document.xpath("//script|//style|//noscript|//template|//iframe"):
+        node.drop_tree()
+    if provider == "lxml":
+        for node in document.xpath("//nav|//footer|//aside"):
+            node.drop_tree()
+        main = document.xpath("//main|//article")
+        if main:
+            document = main[0]
+    text = " ".join(document.text_content().split())
+    encoded = text.encode("utf-8")
+    retained = encoded[:budget].decode("utf-8", errors="ignore")
+    if not retained:
+        raise RetrievalError("empty_content")
+    return retained, len(encoded)
+
+
 def retrieve(url, provider, budget, timeout_ms):
     start = time.monotonic()
     deadline = start + timeout_ms / 1000
@@ -192,21 +210,8 @@ def retrieve(url, provider, budget, timeout_ms):
     try:
         check_robots(url, deadline)
         raw, final = fetch(url, deadline)
-        document = html.fromstring(raw, parser=html.HTMLParser(no_network=True))
-        for node in document.xpath("//script|//style|//noscript|//template|//iframe"):
-            node.drop_tree()
-        if provider == "lxml":
-            for node in document.xpath("//nav|//footer|//aside"):
-                node.drop_tree()
-            main = document.xpath("//main|//article")
-            if main:
-                document = main[0]
-        text = " ".join(document.text_content().split())
-        encoded = text.encode("utf-8")
-        retained = encoded[:budget].decode("utf-8", errors="ignore")
-        if not retained:
-            raise RetrievalError("empty_content")
-        result.update(final_url=final, body_bytes=len(raw), text_bytes=len(encoded),
+        retained, size = extract_text(raw, provider, budget)
+        result.update(final_url=final, body_bytes=len(raw), text_bytes=size,
                       text=retained, retained_bytes=len(retained.encode()),
                       sha256=hashlib.sha256(raw).hexdigest())
     except RetrievalError as exc:

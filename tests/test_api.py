@@ -51,3 +51,6 @@ class API(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(summarize(response.json())["n"], 12)
         self.assertEqual(self.client.get("public-studies/other").status_code, 404)
+        fixture = self.client.get("datasets/text-fixtures-v1")
+        self.assertEqual(fixture.status_code, 200)
+        self.assertEqual(fixture.json()["count"], 60)
