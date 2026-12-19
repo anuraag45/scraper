@@ -34,7 +34,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard
-          path: .local/*.png
+          if-no-files-found: error
+          path: |
+            .local/dashboard.png
+            .local/public.png
       - run: |
           docker compose config --quiet
           docker compose up --build --wait --wait-timeout 90
