@@ -1,35 +1,48 @@
 """Private, persistent custom URL experiments using the single-host queue."""
 import csv
+import hashlib
 import io
 import json
+import logging
 import os
-import secrets
 import statistics
+import threading
 import time
 import uuid
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import store
-from .live_fetch import PROVIDERS, RetrievalError, allowed_hosts, retrieve, validate_url
+from . import live_access, live_db
+from .live_fetch import PROVIDERS, RetrievalError, allowed_hosts, retrieve, retrieve_isolated, validate_url
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS live_runs (
  id TEXT PRIMARY KEY, token TEXT UNIQUE, config TEXT NOT NULL, state TEXT NOT NULL,
- started REAL NOT NULL, ended REAL);
+ started DOUBLE PRECISION NOT NULL, ended DOUBLE PRECISION, principal TEXT NOT NULL DEFAULT 'operator');
 CREATE TABLE IF NOT EXISTS live_jobs (
  run TEXT NOT NULL REFERENCES live_runs(id), n INTEGER NOT NULL, url TEXT NOT NULL,
- provider TEXT NOT NULL, state TEXT NOT NULL, lease REAL, owner TEXT, result TEXT,
+ provider TEXT NOT NULL, state TEXT NOT NULL, lease DOUBLE PRECISION, owner TEXT, result TEXT,
  PRIMARY KEY(run,n));
 CREATE INDEX IF NOT EXISTS live_queue ON live_jobs(state,lease);
+CREATE TABLE IF NOT EXISTS live_usage (kind TEXT NOT NULL, scope TEXT NOT NULL, at DOUBLE PRECISION NOT NULL, amount INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS live_usage_scope ON live_usage(kind,scope,at);
 """
+
+wake = threading.Event()
+logger = logging.getLogger(__name__)
 
 
 def init():
-    with store.db() as conn:
-        conn.executescript(SCHEMA)
+    if live_access.public_mode():
+        live_access.secret()
+        if os.getenv("RENDER") == "true" and os.getenv("WEBBENCH_LOCAL_PUBLIC_TEST") == "yes":
+            raise RuntimeError("local public test settings are prohibited on Render")
+        if not live_db.database_url() and os.getenv("WEBBENCH_LOCAL_PUBLIC_TEST") != "yes":
+            raise RuntimeError("public execution requires a durable PostgreSQL database")
+    live_db.migrate(SCHEMA)
 
 
 class LiveConfig(BaseModel):
@@ -43,6 +56,7 @@ class LiveConfig(BaseModel):
     text_budget: int = Field(default=16384, ge=256, le=32768)
     minimum_reliability: float = Field(default=1.0, ge=0, le=1)
     minimum_coverage: float = Field(default=1.0, ge=0, le=1)
+    authorized: bool = False
 
     @model_validator(mode="after")
     def validate_inputs(self):
@@ -58,20 +72,19 @@ class LiveConfig(BaseModel):
         if any(not key.strip() or len(key) > 100 or not value.strip() or len(value) > 200
                for key, value in self.expected.items()):
             raise ValueError("invalid expected literal")
+        if live_access.public_mode() and (len(self.urls) * len(self.providers) * self.repetitions > 4
+                                          or self.text_budget > 16384):
+            raise ValueError("public workspace maximum is four requests per run and 16384 bytes per response")
+        if live_access.public_mode() and not self.authorized:
+            raise ValueError("confirm that you have permission to retrieve the submitted URLs")
         return self
 
 
 def enabled():
-    return os.getenv("WEBBENCH_CUSTOM_LIVE", "") == "yes" and bool(allowed_hosts())
+    return os.getenv("WEBBENCH_CUSTOM_LIVE", "") == "yes" and (live_access.public_mode() or bool(allowed_hosts()))
 
 
-def private_access(authorization: str = Header(default="")):
-    token = os.getenv("WEBBENCH_TOKEN", "")
-    if len(token) < 24 or not secrets.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
-        raise HTTPException(401, "private lab token required")
-
-
-router = APIRouter(prefix="/api/v1/live", dependencies=[Depends(private_access)])
+router = APIRouter(prefix="/api/v1/live")
 
 
 def score(config, result):
@@ -83,26 +96,40 @@ def score(config, result):
     return result
 
 
-def enqueue(config, token):
+def enqueue(config, token, principal="operator", source="operator"):
     if not enabled():
         raise HTTPException(503, "custom retrieval is disabled; configure an authorized host allowlist")
     run = uuid.uuid4().hex
     raw = json.dumps(config, sort_keys=True)
-    with store.db() as conn:
+    if token is not None and principal != "operator":
+        token = hashlib.sha256(f"{principal}:{token}".encode()).hexdigest()
+    jobs = [(url, provider) for _ in range(config["repetitions"]) for url in config["urls"]
+            for provider in config["providers"]]
+    with live_db.transaction() as conn:
         previous = conn.execute("SELECT id,config FROM live_runs WHERE token=?", (token,)).fetchone()
         if previous:
             if previous["config"] != raw:
                 raise ValueError("idempotency conflict")
             return previous["id"]
-        if conn.execute("SELECT count(*) FROM live_runs WHERE ended IS NULL").fetchone()[0] >= 3:
+        if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE ended IS NULL") >= 3:
             raise HTTPException(429, "live queue full")
-        if conn.execute("SELECT count(*) FROM live_runs WHERE started>?", (time.time() - 3600,)).fetchone()[0] >= 10:
+        if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE started>?", (time.time() - 3600,)) >= 10:
             raise HTTPException(429, "hourly live run limit")
-        conn.execute("INSERT INTO live_runs VALUES(?,?,?,?,?,NULL)", (run, token, raw, "queued", time.time()))
-        jobs = [(url, provider) for _ in range(config["repetitions"]) for url in config["urls"]
-                for provider in config["providers"]]
+        if live_access.public_mode():
+            if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE principal=? AND ended IS NULL", (principal,)):
+                raise HTTPException(429, "finish or cancel your current run first")
+            conn.execute("DELETE FROM live_usage WHERE at<?", (time.time() - 86400,))
+            live_access.reserve(conn, "jobs", "global", len(jobs), live_access.GLOBAL_JOBS)
+            live_access.reserve(conn, "jobs", principal, len(jobs), live_access.WORKSPACE_JOBS)
+            live_access.reserve(conn, "jobs", "source:" + source, len(jobs), live_access.SOURCE_JOBS)
+            hosts = [urlsplit(url).hostname for url, _ in jobs]
+            for host in set(hosts):
+                live_access.reserve(conn, "hosts", host, hosts.count(host), live_access.HOST_JOBS)
+        conn.execute("INSERT INTO live_runs(id,token,config,state,started,ended,principal) VALUES(?,?,?,?,?,NULL,?)",
+                     (run, token, raw, "queued", time.time(), principal))
         conn.executemany("INSERT INTO live_jobs(run,n,url,provider,state) VALUES(?,?,?,?,'queued')",
                          [(run, n, url, provider) for n, (url, provider) in enumerate(jobs)])
+    wake.set()
     return run
 
 
@@ -116,12 +143,12 @@ def work():
     if not enabled():
         return False
     owner = uuid.uuid4().hex
-    with store.db() as conn:
+    with live_db.transaction() as conn:
         # Requests left ambiguous by a crashed worker are recorded as failed.
         conn.execute("UPDATE live_jobs SET state='failed',result=? WHERE state='running' AND lease<?",
                      (json.dumps({"error": "worker_lease_expired"}), time.time()))
         finish_runs(conn)
-        if conn.execute("SELECT 1 FROM live_jobs WHERE state='running'").fetchone():
+        if conn.execute("SELECT 1 FROM live_jobs WHERE state='running' OR (state='cancelled' AND lease>?)", (time.time(),)).fetchone():
             return False
         job = conn.execute("""SELECT j.*,r.config FROM live_jobs j JOIN live_runs r ON j.run=r.id
                            WHERE j.state='queued' AND r.ended IS NULL ORDER BY r.started,j.n LIMIT 1""").fetchone()
@@ -133,28 +160,35 @@ def work():
     config = json.loads(job["config"])
     started = time.time()
     try:
-        result = score(config, retrieve(job["url"], job["provider"], config["text_budget"], config["deadline_ms"]))
+        fetcher = retrieve_isolated if live_access.public_mode() else retrieve
+        result = score(config, fetcher(job["url"], job["provider"], config["text_budget"], config["deadline_ms"]))
     except Exception:
         result = score(config, {"error": "unexpected_worker_failure", "ms": (time.time()-started)*1000})
     result.update(started=started, ended=time.time())
     state = "done" if not result["error"] else "failed"
-    with store.db() as conn:
+    with live_db.transaction() as conn:
         conn.execute("UPDATE live_jobs SET state=?,result=? WHERE run=? AND n=? AND owner=? AND state='running'",
                      (state, json.dumps(result), job["run"], job["n"], owner))
+        conn.execute("UPDATE live_jobs SET lease=NULL,owner=NULL WHERE run=? AND n=? AND owner=?",
+                     (job["run"], job["n"], owner))
         finish_runs(conn)
     time.sleep(1)
     return True
 
 
-def report(run):
-    with store.db() as conn:
-        row = conn.execute("SELECT * FROM live_runs WHERE id=?", (run,)).fetchone()
+def report(run, principal="operator", include_text=True):
+    with live_db.transaction() as conn:
+        row = conn.execute("SELECT * FROM live_runs WHERE id=? AND principal=?", (run, principal)).fetchone()
         if not row:
             raise KeyError(run)
         config = json.loads(row["config"])
         jobs = [dict(n=j["n"], source=j["url"], provider=j["provider"], state=j["state"],
                      result=json.loads(j["result"]) if j["result"] else None)
                 for j in conn.execute("SELECT * FROM live_jobs WHERE run=? ORDER BY n", (run,))]
+    if not include_text:
+        for job in jobs:
+            if job["result"]:
+                job["result"].pop("text", None)
     summary = []
     for provider in config["providers"]:
         cohort = [j for j in jobs if j["provider"] == provider]
@@ -174,34 +208,71 @@ def report(run):
                 limitations="A recommendation requires at least two successful requests. Literal presence does not establish factual correctness. Local network and infrastructure costs are unmeasured. Objective is recorded, not interpreted by a model.")
 
 
+@router.get("/mode")
+def mode():
+    return {"public": live_access.public_mode(), "enabled": enabled()}
+
+
+@router.post("/session")
+def new_session(request: Request, response: Response):
+    existing = request.cookies.get(live_access.COOKIE, "")
+    if live_access.public_mode() and live_access.verify(existing):
+        if not live_access.origin_allowed(request):
+            raise HTTPException(403, "same-origin request required")
+        return {"authenticated": True}
+    token = live_access.create_session(request)
+    response.set_cookie(live_access.COOKIE, token, secure=True, httponly=True, samesite="strict",
+                        max_age=live_access.SESSION_AGE, path="/api/v1/live")
+    return {"authenticated": True, "api_token": token} if request.headers.get("x-webbench-client") == "api" else {"authenticated": True}
+
+
 @router.get("/providers")
-def providers():
+def providers(principal: str = Depends(live_access.access)):
     return {name: {"label": label, "available": enabled(), "operation": "document text"}
             for name, label in PROVIDERS.items()}
 
 
 @router.post("/runs", status_code=202)
-def submit(config: LiveConfig, idempotency_key: str | None = Header(default=None, max_length=100)):
-    return report(enqueue(config.model_dump(), idempotency_key))
+def submit(config: LiveConfig, request: Request, principal: str = Depends(live_access.access),
+           idempotency_key: str | None = Header(default=None, max_length=100)):
+    source = live_access.source_id(request) if live_access.public_mode() else "operator"
+    return report(enqueue(config.model_dump(), idempotency_key, principal, source), principal, include_text=False)
 
 
 @router.get("/runs")
-def history():
-    with store.db() as conn:
-        return [dict(row) for row in conn.execute("SELECT id,state,started,ended FROM live_runs ORDER BY started DESC LIMIT 50")]
+def history(principal: str = Depends(live_access.access)):
+    with live_db.transaction() as conn:
+        return [dict(row) for row in conn.execute("SELECT id,state,started,ended FROM live_runs WHERE principal=? ORDER BY started DESC LIMIT 50", (principal,))]
 
 
 @router.get("/runs/{run}")
-def get_run(run: str):
-    return report(run)
+def get_run(run: str, principal: str = Depends(live_access.access)):
+    value = report(run, principal)
+    wake.set()
+    return value
+
+
+@router.get("/runs/{run}/status")
+def status(run: str, principal: str = Depends(live_access.access)):
+    value = report(run, principal, include_text=False)
+    wake.set()
+    return value
+
+
+@router.get("/runs/{run}/report")
+def download_report(run: str, principal: str = Depends(live_access.access)):
+    return Response(json.dumps(report(run, principal)), media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="webbench-live.json"'})
 
 
 @router.post("/runs/{run}/cancel")
-def cancel(run: str):
-    with store.db() as conn:
-        conn.execute("UPDATE live_runs SET state='cancelled',ended=? WHERE id=? AND ended IS NULL", (time.time(), run))
+def cancel(run: str, principal: str = Depends(live_access.access)):
+    with live_db.transaction() as conn:
+        if not conn.execute("SELECT id FROM live_runs WHERE id=? AND principal=?", (run, principal)).fetchone():
+            raise KeyError(run)
+        conn.execute("UPDATE live_runs SET state='cancelled',ended=? WHERE id=? AND principal=? AND ended IS NULL", (time.time(), run, principal))
         conn.execute("UPDATE live_jobs SET state='cancelled' WHERE run=? AND state IN ('queued','running')", (run,))
-    return report(run)
+    return report(run, principal)
 
 
 def csv_safe(value):
@@ -212,12 +283,54 @@ def csv_safe(value):
 
 
 @router.get("/runs/{run}/csv")
-def export_csv(run: str):
+def export_csv(run: str, principal: str = Depends(live_access.access)):
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["source", "provider", "state", "elapsed_ms", "literal_coverage", "error"])
-    for job in report(run)["jobs"]:
+    for job in report(run, principal)["jobs"]:
         result = job["result"] or {}
         writer.writerow([csv_safe(value) for value in (job["source"], job["provider"], job["state"],
                         result.get("ms"), result.get("literal_coverage"), result.get("error"))])
     return Response(output.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="webbench-live.csv"'})
+
+
+@router.post("/runs/{run}/delete")
+def delete_run(run: str, principal: str = Depends(live_access.access)):
+    with live_db.transaction() as conn:
+        row = conn.execute("SELECT ended FROM live_runs WHERE id=? AND principal=?", (run, principal)).fetchone()
+        if not row:
+            raise KeyError(run)
+        if row["ended"] is None:
+            raise HTTPException(409, "cancel the run before deleting it")
+        if conn.execute("SELECT 1 FROM live_jobs WHERE run=? AND lease>?", (run, time.time())).fetchone():
+            raise HTTPException(409, "wait for the in-flight request to finish before deleting")
+        conn.execute("DELETE FROM live_jobs WHERE run=?", (run,))
+        conn.execute("DELETE FROM live_runs WHERE id=? AND principal=?", (run, principal))
+    return {"deleted": True}
+
+
+def cleanup():
+    with live_db.transaction() as conn:
+        cutoff = time.time() - live_access.SESSION_AGE
+        conn.execute("DELETE FROM live_jobs WHERE run IN (SELECT id FROM live_runs WHERE principal<>'operator' AND ended<?)", (cutoff,))
+        conn.execute("DELETE FROM live_runs WHERE principal<>'operator' AND ended<?", (cutoff,))
+        conn.execute("DELETE FROM live_usage WHERE at<?", (time.time() - 86400,))
+
+
+def worker_loop(stop):
+    """Wait without querying the database when idle. Resume work on startup/submission."""
+    cleanup_at = 0
+    while not stop.is_set():
+        try:
+            if time.monotonic() - cleanup_at > 600 or cleanup_at == 0:
+                cleanup()
+                cleanup_at = time.monotonic()
+            wake.clear()
+            if work():
+                continue
+            with live_db.transaction() as conn:
+                pending = live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE ended IS NULL")
+            wake.wait(5 if pending else None)
+        except Exception as exc:
+            logger.warning("Live worker temporarily unavailable: %s", type(exc).__name__)
+            stop.wait(5)

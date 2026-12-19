@@ -1,6 +1,7 @@
 import json
 import os
 import secrets
+import threading
 import time
 import uuid
 from collections import deque
@@ -10,12 +11,12 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import live_lab, store
+from . import live_access, live_db, live_lab, store
 from .config import Config
 from .data import SUITES, UNITS, VERSION, dataset, manifest
 from .vendors import ENDPOINTS
@@ -25,33 +26,63 @@ from .vendors import ENDPOINTS
 async def lifespan(app):
     store.init()
     live_lab.init()
-    yield
+    stop = threading.Event()
+    worker = None
+    if live_access.public_mode() and live_lab.enabled():
+        worker = threading.Thread(target=live_lab.worker_loop, args=(stop,), daemon=True, name="live-evaluator")
+        worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        live_lab.wake.set()
+        if worker:
+            worker.join(timeout=20)
 
 
 app = FastAPI(title="WebBench", version="1.0", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+hosts = ["127.0.0.1", "localhost"]
+if not live_access.public_mode() or os.getenv("WEBBENCH_LOCAL_PUBLIC_TEST") == "yes":
+    hosts.append("testserver")
+if os.getenv("WEBBENCH_PUBLIC_HOST") or os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    hosts.append(os.getenv("WEBBENCH_PUBLIC_HOST") or os.environ["RENDER_EXTERNAL_HOSTNAME"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 prefix = "/api/v1"
 writes = deque()
+live_calls = deque()
+live_writes = deque()
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0, le=1000000)]
 
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    if request.method == "POST":
-        key = os.getenv("WEBBENCH_TOKEN", "")
-        auth = request.headers.get("authorization", "")
-        if len(key) < 24 or not secrets.compare_digest(auth.encode(), ("Bearer "+key).encode()):
-            return JSONResponse({"detail": "write access disabled or denied"}, 401)
-        length = request.headers.get("content-length", "")
-        if not length.isdecimal() or len(length) > 5 or int(length) > 4096 or "transfer-encoding" in request.headers:
-            return JSONResponse({"detail": "bounded content length required"}, 413)
+    live_route = request.url.path.startswith(prefix+"/live/")
+    if live_route:
         now = time.monotonic()
-        while writes and writes[0] < now-60:
-            writes.popleft()
-        if len(writes) >= 20:
-            return JSONResponse({"detail": "write limit"}, 429)
-        writes.append(now)
+        for events, cap in ((live_calls, 300), (live_writes, 60)):
+            if events is live_writes and request.method != "POST":
+                continue
+            while events and events[0] < now - 60:
+                events.popleft()
+            if len(events) >= cap:
+                return JSONResponse({"detail": "public request rate limit"}, 429, headers={"Retry-After": "60"})
+            events.append(now)
+    if request.method == "POST":
+        length = request.headers.get("content-length", "")
+        if not length.isdecimal() or len(length) > 5 or int(length) > (8192 if live_route else 4096) or "transfer-encoding" in request.headers:
+            return JSONResponse({"detail": "bounded content length required"}, 413)
+        if not live_route:
+            key = os.getenv("WEBBENCH_TOKEN", "")
+            auth = request.headers.get("authorization", "")
+            if live_access.public_mode() or len(key) < 24 or not secrets.compare_digest(auth.encode(), ("Bearer "+key).encode()):
+                return JSONResponse({"detail": "write access disabled or denied"}, 401)
+            now = time.monotonic()
+            while writes and writes[0] < now-60:
+                writes.popleft()
+            if len(writes) >= 20:
+                return JSONResponse({"detail": "write limit"}, 429)
+            writes.append(now)
     response = await call_next(request)
     response.headers.update({"X-Request-ID": uuid.uuid4().hex, "X-Content-Type-Options": "nosniff",
                              "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
@@ -77,6 +108,9 @@ def live():
 
 @app.get("/health/ready")
 def ready():
+    if live_access.public_mode():
+        with live_db.transaction() as connection:
+            return {"queued": live_db.scalar(connection, "SELECT count(*) AS n FROM live_jobs WHERE state='queued'")}
     with store.db() as c:
         return {"queued": c.execute("SELECT count(*) FROM jobs WHERE state='queued'").fetchone()[0]}
 
@@ -222,4 +256,13 @@ def public_trial(trial: str):
 
 
 app.include_router(live_lab.router)
+
+
+@app.get("/", include_in_schema=False)
+def homepage():
+    if live_access.public_mode():
+        return RedirectResponse("/benchmark.html", status_code=302)
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+
 app.mount("/", StaticFiles(directory=Path(__file__).parent/"static", html=True), name="dashboard")

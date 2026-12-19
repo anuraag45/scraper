@@ -1,0 +1,114 @@
+"""Verify public visitor workflow locally or against an explicit deployed URL."""
+import argparse
+import json
+import os
+import secrets
+import socket
+import tempfile
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import uvicorn
+from playwright.sync_api import sync_playwright
+
+from webbench import live_lab
+from webbench.api import app
+
+
+def fixture(url, provider, budget, timeout):
+    return dict(source=url, provider=provider, text="Example Domains", error=None, ms=15,
+                sha256="fixture", retained_bytes=15)
+
+
+def verify(url, real):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.getenv("WEBBENCH_BROWSER_EXECUTABLE") or None)
+        visitor = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        page = visitor.new_page()
+        page.goto(url, wait_until="domcontentloaded", timeout=120000)
+        page.locator("#public-notice").wait_for(timeout=120000)
+        assert not page.locator("#token-row").is_visible()
+        page.locator("#urls").fill("https://www.iana.org/help/example-domains")
+        page.locator("#objective").fill("Retrieve the heading for reserved example domains")
+        page.locator("#expected").fill('{"heading":"Example Domains"}')
+        page.locator("#authorized").check()
+        page.locator("#deadline").fill("15000")
+        if real:
+            Path(".local").mkdir(exist_ok=True)
+            page.locator("#builder").screenshot(path=".local/public-benchmark-builder.png")
+        page.locator("#start").click()
+        page.locator("#progress", has_text="completed").wait_for(timeout=70000)
+        assert page.locator("#summary tr", has_text="1/1").count() == 2
+        page.locator("#jobs button").first.click()
+        page.locator("#evidence", has_text="literal_checks").wait_for()
+        with page.expect_download() as download:
+            page.locator("#report-json").click()
+        report = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
+        assert all(row["literal_coverage"] == 1 for row in report["summary"])
+        assert report["state"] == "completed" and report["recommendation"] is None
+        assert all(job["result"]["text"] for job in report["jobs"])
+        with page.expect_download() as download:
+            page.locator("#report-csv").click()
+        assert download.value.suggested_filename == "webbench-live.csv"
+        cookie = next(c for c in visitor.cookies() if c["name"] == "webbench_workspace")
+        assert cookie["httpOnly"] and cookie["secure"] and cookie["sameSite"] == "Strict"
+        run = report["id"]
+        stranger = browser.new_context()
+        assert stranger.request.get(url.rstrip("/")+f"/api/v1/live/runs/{run}").status == 401
+        stranger.request.post(url.rstrip("/")+"/api/v1/live/session", data={})
+        assert stranger.request.get(url.rstrip("/")+f"/api/v1/live/runs/{run}").status == 404
+        stranger.close()
+        invalid = dict(report["config"], urls=["http://127.0.0.1/"])
+        response = visitor.request.post(url.rstrip("/")+"/api/v1/live/runs", data=invalid,
+                                        headers={"Origin": url.rstrip("/")})
+        assert response.status == 422
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#history-button").click()
+        page.locator("#history-list button").first.click()
+        page.locator("#progress", has_text="completed").wait_for()
+        page.locator("#jobs button").first.click()
+        if real:
+            Path(".local").mkdir(exist_ok=True)
+            page.locator("#workspace").screenshot(path=".local/public-benchmark-result.png")
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        print(json.dumps({"mode": "real" if real else "fixture", "state": report["state"], "summary": report["summary"],
+                          "isolation": "passed", "local_url_rejection": "passed", "history": "passed", "mobile": "passed"}))
+        browser.close()
+
+
+def local(real):
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, WEBBENCH_DB=str(Path(folder)/"test.db"),
+            WEBBENCH_PUBLIC="yes", WEBBENCH_LOCAL_PUBLIC_TEST="yes", WEBBENCH_CUSTOM_LIVE="yes",
+            WEBBENCH_SESSION_SECRET=secrets.token_urlsafe(40), WEBBENCH_LIVE_DATABASE_URL=""):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        deadline = time.monotonic()+10
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(.05)
+        try:
+            assert server.started
+            verify(f"http://127.0.0.1:{port}", real)
+        finally:
+            server.should_exit = True
+            thread.join(timeout=30)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", help="explicitly authorized public preview origin")
+    parser.add_argument("--live", action="store_true", help="make real requests during local smoke test")
+    args = parser.parse_args()
+    if args.url:
+        verify(args.url, True)
+    elif args.live:
+        local(True)
+    else:
+        with patch.object(live_lab, "retrieve_isolated", side_effect=fixture):
+            local(False)

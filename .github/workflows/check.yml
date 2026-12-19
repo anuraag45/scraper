@@ -6,6 +6,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: webbench_test
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: webbench_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U webbench_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,6 +28,8 @@ jobs:
       - run: ruff check --select E9,F63,F7,F82 webbench tests scripts
       - run: mypy --ignore-missing-imports --follow-imports=skip webbench/config.py
       - run: python -m unittest discover -v
+        env:
+          WEBBENCH_TEST_POSTGRES_URL: postgresql://webbench_test:local_test_only@127.0.0.1:5432/webbench_test
       - run: node --check webbench/static/app.js
       - run: node --check webbench/static/live.js
       - run: node --check webbench/static/benchmark.js
@@ -28,6 +41,7 @@ jobs:
           python -m scripts.static_site
       - run: python -m playwright install --with-deps chromium
       - run: python -m scripts.live_browser
+      - run: python -m scripts.public_browser
       - run: |
           python -m uvicorn webbench.api:app &
           curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8000/health/ready

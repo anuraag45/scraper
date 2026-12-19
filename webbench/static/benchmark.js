@@ -4,15 +4,44 @@ let current = null;
 let timer = null;
 let submission = null;
 let requestConfig = null;
+let publicMode = false;
+let sessionPromise = null;
+const modePromise = fetch('/api/v1/live/mode').then(response => response.json()).then(mode => {
+    publicMode = mode.public;
+    if (publicMode) {
+        get('token-row').hidden = true;
+        get('token').required = false;
+        get('public-notice').hidden = false;
+        get('authorization-row').hidden = false;
+        get('authorized').required = true;
+        get('budget').max = 16384;
+        get('workspace-mode').textContent = 'Public preview · private runs';
+        get('research-link').href = 'https://webbench-theta.vercel.app/catalog.html';
+        get('study-link').href = 'https://webbench-theta.vercel.app/';
+    }
+    if (!mode.enabled) get('availability-result').textContent = 'Live execution is disabled on this deployment.';
+});
+
+async function ensureSession() {
+    await modePromise;
+    if (!publicMode) return;
+    if (!sessionPromise) sessionPromise = fetch('/api/v1/live/session', {method: 'POST', body: '{}',
+        headers: {'Content-Type': 'application/json'}}).then(response => {
+        if (!response.ok) throw new Error('Could not create a private workspace. Please retry later.');
+    }).catch(error => { sessionPromise = null; throw error; });
+    await sessionPromise;
+}
 
 async function api(path, options = {}) {
+    await ensureSession();
     const response = await fetch('/api/v1/live/' + path, {...options, headers: {
-        Authorization: 'Bearer ' + get('token').value,
+        ...(publicMode ? {} : {Authorization: 'Bearer ' + get('token').value}),
         ...options.headers
     }});
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(typeof body.detail === 'string' ? body.detail : `Request failed (${response.status})`);
+        const validation = Array.isArray(body.detail) ? body.detail.map(item => item.msg).join(' · ') : '';
+        throw new Error(typeof body.detail === 'string' ? body.detail : validation || `Request failed (${response.status})`);
     }
     return response;
 }
@@ -30,6 +59,8 @@ function render(report) {
     get('progress').textContent = `${report.state} · ${elapsed} s · ` + Object.entries(counts).map(([key, n]) => `${n} ${key}`).join(' · ');
     get('cancel-run').disabled = !['queued', 'running'].includes(report.state);
     get('start').disabled = ['queued', 'running'].includes(report.state);
+    get('report-json').disabled = ['queued', 'running'].includes(report.state);
+    get('delete-run').disabled = ['queued', 'running'].includes(report.state);
     const summary = get('summary');
     summary.replaceChildren();
     for (const row of report.summary) {
@@ -59,9 +90,10 @@ function render(report) {
 async function refresh(id) {
     clearTimeout(timer);
     try {
-        const report = await (await api('runs/' + id)).json();
+        let report = await (await api('runs/' + id + '/status')).json();
+        if (!['queued', 'running'].includes(report.state)) report = await (await api('runs/' + id)).json();
         render(report);
-        if (['queued', 'running'].includes(report.state)) timer = setTimeout(() => refresh(id), 1500);
+        if (['queued', 'running'].includes(report.state)) timer = setTimeout(() => refresh(id), 2500);
     } catch (error) { showError(error); }
 }
 
@@ -74,7 +106,8 @@ get('builder').onsubmit = async event => {
             objective: get('objective').value, expected: JSON.parse(get('expected').value || '{}'),
             providers: [...document.querySelectorAll('[name=provider]:checked')].map(box => box.value),
             deadline_ms: Number(get('deadline').value), text_budget: Number(get('budget').value),
-            repetitions: Number(get('repetitions').value), minimum_reliability: Number(get('reliability').value), minimum_coverage: Number(get('coverage').value)});
+            repetitions: Number(get('repetitions').value), minimum_reliability: Number(get('reliability').value), minimum_coverage: Number(get('coverage').value),
+            authorized: get('authorized').checked});
         if (!submission || config !== requestConfig) { submission = crypto.randomUUID(); requestConfig = config; }
         const report = await (await api('runs', {method: 'POST', body: config, headers: {'Content-Type': 'application/json', 'Idempotency-Key': submission}})).json();
         submission = null;
@@ -89,6 +122,22 @@ get('cancel-run').onclick = async () => {
     try {
         await api('runs/' + current.id + '/cancel', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}});
         await refresh(current.id);
+    } catch (error) { showError(error); }
+};
+
+get('example').onclick = () => {
+    get('urls').value = 'https://peps.python.org/pep-0440/';
+    get('objective').value = 'Retrieve version specification identifiers';
+    get('expected').value = '{"date":"18-Mar-2013","suffix":".postN"}';
+};
+
+get('delete-run').onclick = async () => {
+    if (!confirm('Delete this run and its stored evidence?')) return;
+    try {
+        await api('runs/' + current.id + '/delete', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}});
+        current = null;
+        get('workspace').hidden = true;
+        get('history-button').click();
     } catch (error) { showError(error); }
 };
 

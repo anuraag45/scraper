@@ -5,7 +5,8 @@ meet their application's accuracy, reliability, latency and resource constraints
 
 - [Public research dashboard](https://webbench-theta.vercel.app) — explore two
   recorded live studies and the synthetic routing benchmark in your browser.
-- Run a private custom benchmark in a local checkout (instructions below).
+- Run custom benchmarks in a local checkout or configure a bounded public
+  preview with [deployment instructions](docs/operations.md#public-preview-deployment).
 - [Original JavaScript scraper](https://github.com/anuraag45/scraper/tree/main)
   — the secondary legacy branch. WebBench is the default project on GitHub.
 
@@ -13,6 +14,13 @@ Quality and cost depend on the workload. For example, a documentation agent
 may need three exact identifiers within a strict time budget. Comparing the
 same pages across paths exposes both missing facts and missed deadlines.
 The published research measures those trade-offs on two distinct workloads.
+
+The public-preview implementation uses a dedicated PostgreSQL live queue,
+automatically authenticated visitor workspaces, durable execution quotas,
+bounded subprocess retrieval and evidence exports. The coverage score measures
+literal presence, and the two live paths use the same HTTP stack with different
+text extraction strategies. See [release gap analysis](docs/public-release-gap.md)
+and [security controls](SECURITY.md#public-preview).
 
 ## Run a custom benchmark locally
 

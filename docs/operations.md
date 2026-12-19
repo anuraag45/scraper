@@ -23,6 +23,65 @@ full run and create .local, then run `python scripts/browser.py`.
 
 ## Interfaces
 
+### Public preview deployment
+
+The public preview requires a dedicated PostgreSQL 16+ database and a single
+web process. It uses the existing live queue and starts a bounded evaluator in
+FastAPI's lifespan. Queue claims, quota reservations and persistence are
+serialized transactionally. The worker waits without polling when no work
+exists and resumes pending jobs after startup. A paid worker or Redis service
+is unnecessary for this limited interactive preview.
+
+On the Render Free Python service, use `pip install -r requirements.txt` as the
+build command and the following start command.
+
+```sh
+python -m uvicorn webbench.api:app --host 0.0.0.0 --port "$PORT" --no-proxy-headers --no-access-log
+```
+
+Set `WEBBENCH_PUBLIC=yes`, `WEBBENCH_CUSTOM_LIVE=yes`, `WEBBENCH_SESSION_SECRET`
+to a randomly generated secret of at least 32 characters, and
+`WEBBENCH_LIVE_DATABASE_URL` to the dedicated Neon PostgreSQL URI in Render's
+secret settings. Never put these values in source or logs. The application
+enforces full TLS certificate verification with the system trust store. Render
+provides the external hostname automatically; on another host set
+`WEBBENCH_PUBLIC_HOST` explicitly. Configure `/health/live` as the platform
+health endpoint so frequent background health probes do not wake the database.
+`/health/ready` verifies the queue and should be called during deployment checks.
+Do not set `WEBBENCH_LOCAL_PUBLIC_TEST` on a deployed service.
+
+Public mode creates a seven-day anonymous browser workspace. API clients can
+create a client credential by posting an empty JSON object to
+`/api/v1/live/session` with header `X-WebBench-Client: api`. Save the returned
+`api_token` securely and use `Authorization: Bearer <api_token>` on subsequent
+requests. Public submissions must include `"authorized": true`. The public job
+budget is four total URL-provider-repetition combinations and 16 KiB retained
+text per request. Each trial uses two independent HTTP retrieval paths.
+
+Example request body to `POST /api/v1/live/runs`:
+
+```json
+{"urls":["https://www.iana.org/help/example-domains"],"objective":"Retrieve the heading","providers":["direct","lxml"],"expected":{"heading":"Example Domains"},"authorized":true}
+```
+
+Use `Idempotency-Key` per submission and poll `/api/v1/live/runs/{id}/status`.
+Get complete evidence at `/api/v1/live/runs/{id}` or download
+`/api/v1/live/runs/{id}/report` and `/api/v1/live/runs/{id}/csv`. Public mode
+does not grant access to another browser's run. Use the Delete action or
+`POST /api/v1/live/runs/{id}/delete` after completion to remove a run.
+
+Run public browser verification with `python -m scripts.public_browser --url
+https://<verified-preview-host>` after deploying. The default invocation uses
+an offline fixture and is safe for CI. The `--live` flag exercises a real URL
+on a local preview. Browser tests verify that a visitor can run a benchmark,
+reload history, reject local URLs, inspect evidence, download both formats, and
+that a second browser cannot read another workspace's run.
+
+Free web service instances can sleep, and free plan quota exhaustion can suspend
+the service. The database outlives a service restart, but unattended continuous
+schedules need independent, authorized compute. The deployment is an interactive
+preview, and the recorded research site remains available separately.
+
 ### Private custom live lab
 
 Native Python only. The default Compose worker remains offline. Configure both

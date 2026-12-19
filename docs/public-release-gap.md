@@ -1,0 +1,27 @@
+# Public release gap analysis
+
+Baseline: `12c920b`. The baseline suite passed 33 tests on Windows. The preceding GitHub Actions run also passed its Python 3.12, browser, Docker and dependency checks. This inventory records the starting state and the release priority.
+
+| Original specification | Existing implementation and test evidence | Remaining gap |
+|---|---|---|
+| Live builder, comparisons, progress, cancellation, JSON/CSV | `webbench/static/benchmark.*`, `webbench/live_lab.py`, `tests/test_live_lab.py`, `scripts/live_browser.py` | Shared operator token, no visitor workspace, no public URL policy, no PDF or expiring share links |
+| Safe URL retrieval | `webbench/live_fetch.py` and DNS rejection test | Allowlist only, synchronous DNS/HTTP can exceed deadline, IP transition ranges and redirect cases need additional coverage |
+| Persistence, idempotency and jobs | `webbench/store.py`, `webbench/live_lab.py`, queue recovery tests | SQLite on one host, no durable cloud database, in-app worker lifecycle and scoped quotas required |
+| Authentication and tenancy | `webbench/api.py`, live API tests | Operator bearer token grants access to all live history; public tenant isolation required |
+| Provider directory and contracts | `webbench/vendors.py`, `tests/test_vendors.py`, `docs/providers.md` | Local direct and LXML paths only in custom lab. Hosted probes are operator-only; pricing, credentials and live contracts remain unverified |
+| Evaluation and research | `webbench/retrieval.py`, `webbench/data.py`, `webbench/analysis.py`, `tests/test_data.py`, `tests/test_queue.py` | Four synthetic suites and calibrated policy experiment exist; more independent real domains, search-specific and structured extraction suites remain |
+| Ground truth and judged evaluation | `webbench/judge.py`, `webbench/model_lab.py`, `tests/test_vendors.py` | Literal checks and deterministic synthetic labels exist. Live multi-model judges and human label versioning are missing |
+| Continuous evaluation and drift | `webbench/__main__.py`, `webbench/analysis.py`, `tests/test_queue.py` | CLI synthetic scheduling and paired regression detection exist. Persistent per-user live schedules and alert lifecycle remain |
+| Agent interfaces | `webbench/api.py`, `tests/test_api.py` | Synthetic results API and live API exist; tenant-specific API access and versioned live recommendations need release verification |
+| Synthetic generation and optimization | `webbench/data.py`, `webbench/analysis.py`, `experiments/findings.json` | 720 generated cases and independent development/calibration/holdout splits. New independent templates, languages and external validity remain |
+| Research UI | `webbench/static/index.html`, `webbench/static/live.html`, `scripts/static_site.py` | Existing public static site is verified. Preserve it until the new app is tested |
+| Deployment | `Dockerfile`, `compose.yaml`, `.github/workflows/check.yml` | Local Compose and static export only. Need free web service, dedicated persistent database, real browser verification, and explicit spending limits |
+
+## Release architecture and service limits
+
+- A single FastAPI web service runs one bounded background evaluator and shares a durable PostgreSQL live queue. The existing SQLite research harness remains available locally. This avoids a paid worker, Redis, and a distributed architecture for the first demonstration.
+- [Render free web service](https://render.com/docs/free) supports Python and Docker, spins down after inactivity, and cannot mount persistent disks. Its free PostgreSQL expires after 30 days and requires an independent durable alternative. The free workspace hours and bandwidth are shared, so billing settings must be checked before any deployment.
+- [Neon free PostgreSQL](https://neon.com/docs/introduction/plans) supports persistent storage (1 GB per project), 100 compute-unit hours and 5 GB public transfer per project. It is a better fit for the persistent live queue than an expiring database. A dedicated project and TLS connection string are required. Existing unrelated databases must not be reused.
+- A free web service cannot guarantee uninterrupted scheduled execution after idle suspension. Queue state survives in PostgreSQL and resumes when a visitor wakes the service. Continuous unattended scheduled research requires additional authorized infrastructure.
+
+Priority is the public user path, with bounded retrieval, independently authenticated workspaces, durable quotas, run recovery, progress, evidence and exports. Research extensions remain separate from the release path.
