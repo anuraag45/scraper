@@ -18,10 +18,12 @@ jobs:
       - run: mypy --ignore-missing-imports --follow-imports=skip webbench/config.py
       - run: python -m unittest discover -v
       - run: node --check webbench/static/app.js
+      - run: node --check webbench/static/live.js
       - run: |
           mkdir -p .local
           python -m webbench run --out .local/run.json
           python -m webbench replay .local/run.json
+          python scripts/public_export.py
       - run: python -m playwright install --with-deps chromium
       - run: |
           python -m uvicorn webbench.api:app &
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard
-          path: .local/dashboard.png
+          path: .local/*.png
       - run: |
           docker compose config --quiet
           docker compose up --build --wait --wait-timeout 90

@@ -43,3 +43,11 @@ class API(unittest.TestCase):
             response = self.client.get("http://testserver"+path)
             self.assertEqual(response.status_code, 200, path)
             self.assertIn("X-Request-ID", response.headers)
+
+    def test_public_measurements(self):
+        from webbench.public_report import summarize
+        for trial in ("first", "second"):
+            response = self.client.get("public-studies/"+trial)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(summarize(response.json())["n"], 12)
+        self.assertEqual(self.client.get("public-studies/other").status_code, 404)

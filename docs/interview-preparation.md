@@ -27,3 +27,12 @@ an abstaining evaluator.
 sites and measure downstream harm per missed fact. Test negation and invisible
 characters in development before one fresh evaluation on unseen publishers.
 Never optimize the headline by fixing the fourteen specific held-out examples.
+
+## Live study demonstration
+
+Open the public study and show the five-second tie. Move the time slider to
+1,000 ms. Defuddle has the lower hosted median but misses four deadlines.
+Switch to the first trial to show how Markdown.new also varied across runs.
+Explain why the second trial was necessary and why a 401 is not evidence of
+low extraction quality. Propose measuring deadline success on unseen domains
+with repeated requests and a fixed cold-cache policy.

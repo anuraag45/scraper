@@ -1,5 +1,23 @@
 # WebBench
 
+## Live study · Which retrieval path meets the deadline?
+
+[Results and per-document evidence](docs/research/public-results.md) ·
+[Protocol](docs/research/public-protocol.md) ·
+[GitHub Actions run](https://github.com/anuraag45/scraper/actions/runs/50459076993)
+
+Direct HTML, Defuddle and Markdown.new each recovered all 36 target facts
+across twelve Python packaging proposals within five seconds per page.
+In an exploratory one-second check, the hosted service with the faster median
+missed four deadlines. The other missed none in that trial. Results varied
+between runs. Use direct parsing on these pages and test deadlines before
+choosing a hosted service for a broader workload.
+
+Run `python scripts/public_export.py` and open **.local/WebBench_Live_Study.html**
+to change the time and text budgets without making vendor requests.
+
+## Synthetic study · Routing by task
+
 **When should a catalog agent spend more to retrieve a better answer?**
 
 On 240 held-out synthetic tasks, routing by calibration evidence solved **226**
@@ -73,6 +91,6 @@ See [operations](docs/operations.md), [provider contracts](docs/providers.md),
 Independent portfolio research. AI assistance from ChatGPT/Codex was used for
 design, implementation, testing and documentation. The original repository
 provided the Books and Quotes selectors. No vendor commissioned or endorsed
-this work. Live model studies, distributed capacity and real-world validation
+this work. Live model studies, distributed capacity and cross-domain validation
 remain open. The public sample is synthetic and the evaluation templates are
 shared across splits.

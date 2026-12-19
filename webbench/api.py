@@ -214,4 +214,10 @@ def recommend(query: Need):
                 as_of=info["ended"], limitation="Synthetic calibration only. Null means insufficient support.")
 
 
+@app.get(prefix+"/public-studies/{trial}")
+def public_trial(trial: str):
+    name = {"first": "pep-first.json", "second": "pep-second.json"}[trial]
+    return json.loads((Path(__file__).resolve().parents[1]/"experiments"/name).read_text(encoding="utf-8"))
+
+
 app.mount("/", StaticFiles(directory=Path(__file__).parent/"static", html=True), name="dashboard")

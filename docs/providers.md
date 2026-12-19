@@ -1,6 +1,7 @@
 # Provider contracts
 
-The only external retrieval task is a small, opt-in public anchor. The
+The [keyless study](research/public-results.md) compares live document retrieval.
+The separate operator-only gateway uses a small public anchor. The
 [IANA source](https://www.iana.org/help/example-domains) was inspected on
 2026-12-19 to confirm its location, page heading and topic. For the query
 “IANA reserved example domains”, report reciprocal rank of this specific HTTPS

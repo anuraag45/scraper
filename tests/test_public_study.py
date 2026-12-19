@@ -65,3 +65,20 @@ class PublicReplay(unittest.TestCase):
         study["rows"].append(study["rows"][0])
         with self.assertRaises(ValueError):
             summarize(study)
+
+    def test_published_claims(self):
+        import json
+        from pathlib import Path
+        from webbench.public_report import summarize
+        for trial, under_one_second in [("first", {"html": 12, "markdown": 3}),
+                                       ("second", {"html": 12, "markdown": 12, "defuddle": 8})]:
+            path = Path("experiments", f"pep-{trial}.json")
+            study = json.loads(path.read_text())
+            report = summarize(study)
+            for name, expected in under_one_second.items():
+                self.assertEqual(report["totals"][name]["within"], 12)
+                rows = [r for r in study["rows"] if r["provider"] == name]
+                self.assertEqual(sum(r["ms"] <= 1000 and all(r["ends"]) for r in rows), expected)
+            if trial == "first":
+                self.assertEqual(report["totals"]["jina"]["attempted"], 1)
+                self.assertEqual(list(report["paired"]), ["html vs markdown"])

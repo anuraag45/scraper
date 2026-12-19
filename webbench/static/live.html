@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebBench · Live document study</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/live.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><b>∷</b> WebBench</strong><span>Packaging documents</span><small>Recorded live requests</small></div></header>
+<main class="wrap">
+<a href="/">← Catalog benchmark</a>
+<h1>How much evidence fits the budget?</h1>
+<p id="lead">12 Python packaging proposals. Each needs one date and two technical identifiers. Every score is recalculated locally from saved measurements.</p>
+<div class="bar">
+<label>Study <select id="study"><option value="second">Second trial</option><option value="first">First trial</option></select></label>
+<button id="reset">Reset limits</button>
+</div>
+<div id="stats">
+<article><label>Time limit <strong><output id="timeValue" for="time"></output></strong><input type="range" id="time" min="100" max="10000" step="100" value="5000"></label></article>
+<article><label>Text budget <strong><output id="sizeValue" for="size"></output></strong><input type="range" id="size" min="1" max="64" step="1" value="16"></label></article>
+<article>Documents per path<strong>12</strong>One request per document</article>
+</div>
+<h2>Coverage <span>All three identifiers must survive</span></h2>
+<p id="status" role="status">Loading results…</p>
+<div class="scroll"><table><thead><tr><th>Path</th><th>Both limits</th><th>Time only</th><th>Text only</th><th>Median time</th></tr></thead><tbody id="summary"></tbody></table></div>
+<h2>Document breakdown <span>Time and bytes needed through the last match</span></h2>
+<div class="scroll"><table><thead id="columns"></thead><tbody id="cases"></tbody></table></div>
+<p>A check mark means the response meets both limits. A dash means the run stopped before a full comparison. Text budgets use compact UTF-8 bytes, not model tokens. Median time uses parsed responses. No network requests to providers are made here.</p>
+<p><a href="https://github.com/anuraag45/scraper/blob/webbench/docs/research/public-results.md">Read the protocol and findings</a></p>
+</main>
+</body></html>

@@ -1,0 +1,682 @@
+{
+  "protocol": "pep-anchors-v2",
+  "revision": "afff431eb379277faf84969def1d9b5f6f8371ea",
+  "run": "50459076993",
+  "robots": 404,
+  "anchors": {
+    "440": [
+      "18-Mar-2013",
+      ".postN",
+      "python.integrator"
+    ],
+    "508": [
+      "11-Nov-2015",
+      "platform_machine",
+      "x86_64"
+    ],
+    "517": [
+      "30-Sep-2015",
+      "prepare_metadata_for_build_wheel",
+      "sdist_directory"
+    ],
+    "518": [
+      "10-May-2016",
+      "build-system",
+      "semantics-version"
+    ],
+    "621": [
+      "22-Jun-2020",
+      "requires-python",
+      "text/x-rst"
+    ],
+    "660": [
+      "30-Mar-2021",
+      "get_requires_for_build_editable",
+      "purelib"
+    ],
+    "668": [
+      "18-May-2021",
+      "EXTERNALLY-MANAGED",
+      "sysconfig"
+    ],
+    "685": [
+      "08-Mar-2022",
+      "dev_lint",
+      "safe_extra"
+    ],
+    "723": [
+      "04-Aug-2023",
+      "requires-python",
+      "tomlkit"
+    ],
+    "735": [
+      "20-Nov-2023",
+      "project.optional-dependencies",
+      "dependency-groups"
+    ],
+    "740": [
+      "08-Jan-2024",
+      "data-provenance",
+      "api-version"
+    ],
+    "751": [
+      "24-Jul-2024",
+      "packages.wheels.hashes",
+      "pylock.spam.toml"
+    ]
+  },
+  "rows": [
+    {
+      "pep": 440,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0440/",
+      "status": 200,
+      "at": "2026-12-19T07:19:22.929964+00:00",
+      "error": null,
+      "sha256": "2868757b7ed1b125ecfee4a7c6169df3736c42cc68dd1b7c8c3d81c6f22455de",
+      "body_bytes": 139055,
+      "text_bytes": 63780,
+      "ends": [
+        651,
+        5247,
+        10386
+      ],
+      "ms": 19.03
+    },
+    {
+      "pep": 440,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0440/",
+      "status": 200,
+      "at": "2026-12-19T07:19:24.449176+00:00",
+      "error": null,
+      "sha256": "804ffb68786a18b4b2a5e2e65551832493238d823a7badda0d80639697c02614",
+      "body_bytes": 65013,
+      "text_bytes": 64051,
+      "ends": [
+        798,
+        4410,
+        9604
+      ],
+      "ms": 2052.35
+    },
+    {
+      "pep": 440,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0440/",
+      "status": 200,
+      "at": "2026-12-19T07:19:28.001680+00:00",
+      "error": null,
+      "sha256": "dd4993841172dac847abe280a748360af3e0967b5f164e35e8c803adb2362c3a",
+      "body_bytes": 72250,
+      "text_bytes": 71112,
+      "ends": [
+        916,
+        8259,
+        13454
+      ],
+      "ms": 780.69
+    },
+    {
+      "pep": 508,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0508/",
+      "status": 200,
+      "at": "2026-12-19T07:19:34.282771+00:00",
+      "error": null,
+      "sha256": "4ee5593807b83a3b6e6ccd8192b9240e0e80fcf0f5b5a06b3501f7ba06677f7b",
+      "body_bytes": 28774,
+      "text_bytes": 26993,
+      "ends": [
+        821,
+        5762,
+        12574
+      ],
+      "ms": 1046.51
+    },
+    {
+      "pep": 508,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0508/",
+      "status": 200,
+      "at": "2026-12-19T07:19:36.829475+00:00",
+      "error": null,
+      "sha256": "be0059aab746feb65b7c288fb42d6727ae9b89ece528d0b157e63e85242e1c70",
+      "body_bytes": 28736,
+      "text_bytes": 24265,
+      "ends": [
+        1000,
+        6452,
+        13369
+      ],
+      "ms": 634.75
+    },
+    {
+      "pep": 508,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0508/",
+      "status": 200,
+      "at": "2026-12-19T07:19:38.964446+00:00",
+      "error": null,
+      "sha256": "f3dafae185e704fbf90cc0147bead8156d6dad3b40d115c50415b6b3890f822a",
+      "body_bytes": 61538,
+      "text_bytes": 21276,
+      "ends": [
+        616,
+        4939,
+        10815
+      ],
+      "ms": 58.78
+    },
+    {
+      "pep": 517,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0517/",
+      "status": 200,
+      "at": "2026-12-19T07:19:44.523654+00:00",
+      "error": null,
+      "sha256": "442924a0703ab3516435985564fd4b76986aa875e2a364f34553355b4bb37650",
+      "body_bytes": 48261,
+      "text_bytes": 46378,
+      "ends": [
+        1038,
+        1685,
+        12618
+      ],
+      "ms": 576.95
+    },
+    {
+      "pep": 517,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0517/",
+      "status": 200,
+      "at": "2026-12-19T07:19:46.600749+00:00",
+      "error": null,
+      "sha256": "7d19e953a1f1724365a3cf465aa95bfe1970d2d9c50391a5db3f99d1f9aa4286",
+      "body_bytes": 99560,
+      "text_bytes": 43609,
+      "ends": [
+        652,
+        975,
+        11019
+      ],
+      "ms": 33.57
+    },
+    {
+      "pep": 517,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0517/",
+      "status": 200,
+      "at": "2026-12-19T07:19:48.134556+00:00",
+      "error": null,
+      "sha256": "b2f45bc5a6b15be9b62ab7ace011ec7a3bbe99798d1c627049b0b99900f35e3a",
+      "body_bytes": 43788,
+      "text_bytes": 41964,
+      "ends": [
+        867,
+        9612,
+        11237
+      ],
+      "ms": 593.17
+    },
+    {
+      "pep": 518,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0518/",
+      "status": 200,
+      "at": "2026-12-19T07:19:54.228112+00:00",
+      "error": null,
+      "sha256": "9a88fd11a06502f6fed9d3460af9ed32ee0b7f69753fda1f490dea54d27c8634",
+      "body_bytes": 47846,
+      "text_bytes": 19540,
+      "ends": [
+        701,
+        865,
+        9843
+      ],
+      "ms": 35.35
+    },
+    {
+      "pep": 518,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0518/",
+      "status": 200,
+      "at": "2026-12-19T07:19:55.763664+00:00",
+      "error": null,
+      "sha256": "cf146c2f5dc6502a6fdf8b3e5ede89ae41596e3967ce86af35f8205df62ed846",
+      "body_bytes": 32284,
+      "text_bytes": 31288,
+      "ends": [
+        886,
+        6832,
+        10755
+      ],
+      "ms": 339.13
+    },
+    {
+      "pep": 518,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0518/",
+      "status": 200,
+      "at": "2026-12-19T07:19:57.602915+00:00",
+      "error": null,
+      "sha256": "86c8c50d8468d014a5ad34a31c4c96f035dcddf210da3d0a6c9faf9a5a5ecaa8",
+      "body_bytes": 22611,
+      "text_bytes": 21843,
+      "ends": [
+        1085,
+        1395,
+        11368
+      ],
+      "ms": 589.14
+    },
+    {
+      "pep": 621,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0621/",
+      "status": 200,
+      "at": "2026-12-19T07:20:03.692439+00:00",
+      "error": null,
+      "sha256": "96f2c62873b5ea83ef35b97d296fa0cdd4b21b99872dedd27bf9c9ff806ed4ef",
+      "body_bytes": 31990,
+      "text_bytes": 31751,
+      "ends": [
+        855,
+        1307,
+        10829
+      ],
+      "ms": 413.43
+    },
+    {
+      "pep": 621,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0621/",
+      "status": 200,
+      "at": "2026-12-19T07:20:05.606038+00:00",
+      "error": null,
+      "sha256": "affef4f548ca99994c94016b96d1038196d690980852e955f559b4c4a0c6bff9",
+      "body_bytes": 36538,
+      "text_bytes": 36172,
+      "ends": [
+        1002,
+        1445,
+        11719
+      ],
+      "ms": 556.17
+    },
+    {
+      "pep": 621,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0621/",
+      "status": 200,
+      "at": "2026-12-19T07:20:07.662453+00:00",
+      "error": null,
+      "sha256": "ca821236d6f7ec4e2cad85b45f3893b0e49865f8c75f05c844db7bec602ab56f",
+      "body_bytes": 85218,
+      "text_bytes": 24525,
+      "ends": [
+        763,
+        989,
+        7378
+      ],
+      "ms": 29.72
+    },
+    {
+      "pep": 660,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0660/",
+      "status": 200,
+      "at": "2026-12-19T07:20:13.192566+00:00",
+      "error": null,
+      "sha256": "535f4fd2caa20fac7df78182dd2caf7ee961040abbee8dd1759d1bc4f10b2261",
+      "body_bytes": 16678,
+      "text_bytes": 16555,
+      "ends": [
+        940,
+        1332,
+        12273
+      ],
+      "ms": 574.92
+    },
+    {
+      "pep": 660,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0660/",
+      "status": 200,
+      "at": "2026-12-19T07:20:15.267637+00:00",
+      "error": null,
+      "sha256": "051c4bb9988230a1403a2fddcbbfcb5349c7104a99e325d13351c2a0fb3ba856",
+      "body_bytes": 35901,
+      "text_bytes": 13859,
+      "ends": [
+        684,
+        860,
+        10484
+      ],
+      "ms": 31.42
+    },
+    {
+      "pep": 660,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0660/",
+      "status": 200,
+      "at": "2026-12-19T07:20:16.799225+00:00",
+      "error": null,
+      "sha256": "1de351e5dc6024ce4bd5970e6fd80b560a6032a61ab6eaf165ab10ddcb34b709",
+      "body_bytes": 15936,
+      "text_bytes": 15837,
+      "ends": [
+        743,
+        6967,
+        11704
+      ],
+      "ms": 233.79
+    },
+    {
+      "pep": 668,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0668/",
+      "status": 200,
+      "at": "2026-12-19T07:20:22.533467+00:00",
+      "error": null,
+      "sha256": "852c19907139671f2f0f770e8593489c054a3e6ac60e58d0f555a5d38f7b0107",
+      "body_bytes": 99636,
+      "text_bytes": 51661,
+      "ends": [
+        910,
+        12572,
+        1149
+      ],
+      "ms": 47.37
+    },
+    {
+      "pep": 668,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0668/",
+      "status": 200,
+      "at": "2026-12-19T07:20:24.080977+00:00",
+      "error": null,
+      "sha256": "8b44c1b78c0097f9c326ee7a651c31f16eb8a1594f72b82b1e073251d0a4785d",
+      "body_bytes": 48519,
+      "text_bytes": 48319,
+      "ends": [
+        1081,
+        2155,
+        1535
+      ],
+      "ms": 512.9
+    },
+    {
+      "pep": 668,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0668/",
+      "status": 200,
+      "at": "2026-12-19T07:20:26.094114+00:00",
+      "error": null,
+      "sha256": "6df47a2c6cece15e690cfb8282bb0038d6d96bfc26fc369b0f67653dbaa2f6ff",
+      "body_bytes": 57844,
+      "text_bytes": 56495,
+      "ends": [
+        1260,
+        1922,
+        1713
+      ],
+      "ms": 613.04
+    },
+    {
+      "pep": 685,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0685/",
+      "status": 200,
+      "at": "2026-12-19T07:20:32.207573+00:00",
+      "error": null,
+      "sha256": "d4dacdb2d7de54d9626dfbb25080b3e91cd5d8794050ecba0a213d49197f9a65",
+      "body_bytes": 9567,
+      "text_bytes": 9506,
+      "ends": [
+        746,
+        7083,
+        9019
+      ],
+      "ms": 319.61
+    },
+    {
+      "pep": 685,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0685/",
+      "status": 200,
+      "at": "2026-12-19T07:20:34.027358+00:00",
+      "error": null,
+      "sha256": "1f3f2c4fb5b681b3d9a64515afe6649466ced9d8838fdadebeefb3664eefe11d",
+      "body_bytes": 10652,
+      "text_bytes": 10571,
+      "ends": [
+        947,
+        7781,
+        9968
+      ],
+      "ms": 581.41
+    },
+    {
+      "pep": 685,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0685/",
+      "status": 200,
+      "at": "2026-12-19T07:20:36.108938+00:00",
+      "error": null,
+      "sha256": "181dc8366e6de2ea4b4228dd02c10d6f66d0ad75a935f415e671bb4c0020e327",
+      "body_bytes": 27037,
+      "text_bytes": 7506,
+      "ends": [
+        643,
+        5117,
+        7080
+      ],
+      "ms": 28.64
+    },
+    {
+      "pep": 723,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0723/",
+      "status": 200,
+      "at": "2026-12-19T07:20:41.637966+00:00",
+      "error": null,
+      "sha256": "d70a82fb690ea0b6a6015e16639a7f806a093690b076dd4968b3f86cd72f5627",
+      "body_bytes": 37970,
+      "text_bytes": 37092,
+      "ends": [
+        842,
+        8845,
+        11108
+      ],
+      "ms": 613.1
+    },
+    {
+      "pep": 723,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0723/",
+      "status": 200,
+      "at": "2026-12-19T07:20:43.751216+00:00",
+      "error": null,
+      "sha256": "1bb79e5880add2424221e259128a0a8ceeb8f047a159d8a03d8a26b823f22c78",
+      "body_bytes": 73655,
+      "text_bytes": 31652,
+      "ends": [
+        560,
+        6886,
+        8850
+      ],
+      "ms": 32.23
+    },
+    {
+      "pep": 723,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0723/",
+      "status": 200,
+      "at": "2026-12-19T07:20:45.283613+00:00",
+      "error": null,
+      "sha256": "e8b0ca06a5d09bd89b6059aea00b0cfe5f1d1e70c950ab7e1d47528e42ed95d4",
+      "body_bytes": 30426,
+      "text_bytes": 30014,
+      "ends": [
+        727,
+        8694,
+        11007
+      ],
+      "ms": 590.58
+    },
+    {
+      "pep": 735,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0735/",
+      "status": 200,
+      "at": "2026-12-19T07:20:51.374628+00:00",
+      "error": null,
+      "sha256": "89be3c373844ba05d503993849ffcb442e500ee0c3027a45f6ced715e09ef2b5",
+      "body_bytes": 147294,
+      "text_bytes": 53387,
+      "ends": [
+        604,
+        1804,
+        1564
+      ],
+      "ms": 142.38
+    },
+    {
+      "pep": 735,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0735/",
+      "status": 200,
+      "at": "2026-12-19T07:20:53.017200+00:00",
+      "error": null,
+      "sha256": "894578e627a3a44f6ebdaf7efd3b3b62f87d1a663f48936aa0e6c1c684b88e94",
+      "body_bytes": 58193,
+      "text_bytes": 57182,
+      "ends": [
+        722,
+        2993,
+        1394
+      ],
+      "ms": 1651.33
+    },
+    {
+      "pep": 735,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0735/",
+      "status": 200,
+      "at": "2026-12-19T07:20:56.168708+00:00",
+      "error": null,
+      "sha256": "96b6c01780f548dd51a9124efb8e555c488439b605d91a0dbbbb33ae70208cb6",
+      "body_bytes": 61738,
+      "text_bytes": 60638,
+      "ends": [
+        863,
+        3407,
+        1431
+      ],
+      "ms": 601.43
+    },
+    {
+      "pep": 740,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0740/",
+      "status": 200,
+      "at": "2026-12-19T07:21:02.270584+00:00",
+      "error": null,
+      "sha256": "7e38d93bc21f606c5827b708a4c8f2737a1aaf763e8ed435eefbe48ab2b9c46a",
+      "body_bytes": 29653,
+      "text_bytes": 28821,
+      "ends": [
+        900,
+        11303,
+        14031
+      ],
+      "ms": 463.34
+    },
+    {
+      "pep": 740,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0740/",
+      "status": 200,
+      "at": "2026-12-19T07:21:04.234108+00:00",
+      "error": null,
+      "sha256": "cf41cd55b6f1a640de3eb94efca816d0b6b9976677c9a5cdefdce8f0c10c2bbe",
+      "body_bytes": 31937,
+      "text_bytes": 30764,
+      "ends": [
+        1043,
+        12887,
+        15480
+      ],
+      "ms": 623.68
+    },
+    {
+      "pep": 740,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0740/",
+      "status": 200,
+      "at": "2026-12-19T07:21:06.357945+00:00",
+      "error": null,
+      "sha256": "9e83c9ad6c294f7d5180edeceb9e71dc7111a8e6ec02d43e49e8974fbc074648",
+      "body_bytes": 66712,
+      "text_bytes": 24962,
+      "ends": [
+        706,
+        9407,
+        11360
+      ],
+      "ms": 29.42
+    },
+    {
+      "pep": 751,
+      "provider": "markdown",
+      "source": "https://peps.python.org/pep-0751/",
+      "status": 200,
+      "at": "2026-12-19T07:21:11.887883+00:00",
+      "error": null,
+      "sha256": "3b1e5ab3dd2e185d55b715ae9192d79689a7e7d1e1aaa8a019aaf645a96d3df0",
+      "body_bytes": 75725,
+      "text_bytes": 74701,
+      "ends": [
+        984,
+        3623,
+        13975
+      ],
+      "ms": 628.97
+    },
+    {
+      "pep": 751,
+      "provider": "html",
+      "source": "https://peps.python.org/pep-0751/",
+      "status": 200,
+      "at": "2026-12-19T07:21:14.017019+00:00",
+      "error": null,
+      "sha256": "6e18c0e3111f83be0d58dfe728fe27605634f29220ddbb81649f603d301ed112",
+      "body_bytes": 162318,
+      "text_bytes": 56700,
+      "ends": [
+        628,
+        1744,
+        9230
+      ],
+      "ms": 33.52
+    },
+    {
+      "pep": 751,
+      "provider": "defuddle",
+      "source": "https://peps.python.org/pep-0751/",
+      "status": 200,
+      "at": "2026-12-19T07:21:15.550669+00:00",
+      "error": null,
+      "sha256": "db5dee99cbc1d13159346d3ad069c73612928c9a173985198f23eb887783a685",
+      "body_bytes": 71579,
+      "text_bytes": 70857,
+      "ends": [
+        757,
+        3486,
+        13846
+      ],
+      "ms": 1030.06
+    }
+  ]
+}
