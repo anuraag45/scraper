@@ -1,0 +1,10 @@
+.env*
+!.env.example
+*.db*
+*.sqlite*
+__pycache__/
+.venv/
+*.pyc
+.local/
+.mypy_cache/
+.ruff_cache/
