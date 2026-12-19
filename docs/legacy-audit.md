@@ -22,3 +22,10 @@ status are unknown. An offline audit without an advisory feed is not clearance.
   over fixture pages, history, progress and JSON evidence. Retire arbitrary
   fetching, spreadsheet/PDF exports and unauthenticated deletion. Do not deploy
   the retired server. This is a source review, not a penetration test.
+
+Reviewed both commits reachable from the original main. The earlier tree is
+a subset of the last one. A basic pattern check of those files including
+archive entries found no common private-key headers, long provider tokens
+or quoted credential assignments. It cannot rule out all secrets. No
+pre-existing LICENSE was present. The new project uses MIT and does not
+bundle third-party libraries or relicense the removed inventory archive.

@@ -1,0 +1,80 @@
+# Deployment and operating notes
+
+## Start
+
+Use the README for a local run. Docker users can run these from the repository
+root in PowerShell with Docker Desktop in Linux container mode.
+
+```powershell
+$env:WEBBENCH_REVISION = git rev-parse HEAD
+$env:WEBBENCH_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+docker compose up --build -d
+docker compose exec api python -m webbench enqueue
+docker compose logs --tail 5 worker
+Start-Process 'http://127.0.0.1:8000'
+```
+
+Refresh after the first enqueue. The generated token is held in the current
+shell. For CLI-only usage omit WEBBENCH_TOKEN, disabling HTTP writes.
+Use `docker compose down` to stop without deleting the history volume.
+For local browser tests install playwright, then run
+`python -m playwright install chromium`. Start the native API with a completed
+full run and create .local, then run `python scripts/browser.py`.
+
+## Interfaces
+
+- GET /health/live checks process availability. GET /health/ready queries
+  the queue. These are not worker heartbeat checks.
+- POST /api/v1/runs with a Bearer token and JSON {} creates 2,160 jobs. Supply
+  Idempotency-Key to deduplicate. Override seed, tools, suites, fault and
+  budget as documented in /docs. Budget uses artificial units, never USD.
+- GET /api/v1/runs/{id} gives counts. For partial runs inspect the jobs table
+  for dead rows and error classes. After correcting the issue start a fresh run.
+- GET /api/v1/results?run=ID&failures=true and GET
+  /api/v1/evidence/ITEM?run=ID&tool=verify show supporting pages and metrics.
+- POST /api/v1/recommendations accepts e.g.
+  `{"run":"RUN_ID","suite":"research","signal":"cross-check","cap":6,"minimum":0.8}`.
+  It filters calibration cohorts by a minimum of ten and the Wilson lower
+  bound, then minimizes cost. This conservative serving rule differs from
+  the exploratory empirical policy in the study. Null means abstention.
+- Run `python -m webbench schedule BASELINE_ID --interval 86400` as a separate
+  long-running process. Each cycle enqueues and drains, then compares if the
+  run is complete. Do not run a second drainer for scheduled comparisons.
+  Restart after failure. For a one-off comparison use
+  `python -m webbench compare BASELINE_ID NEW_ID` and inspect /api/v1/drift.
+
+## Architecture decisions
+
+1. Python keeps parsers, scoring, sklearn and HTTP contracts in one process.
+   FastAPI supplies schemas and OpenAPI. Static assets need no JS build chain.
+2. SQLite WAL plus an atomic claim is appropriate for one machine and compact
+   snapshots. Read helpers also use short immediate transactions. Contention
+   is a trade-off. Never mount on a shared network filesystem. For multi-host
+   work move claims to PostgreSQL with row locks, use object storage for large
+   artifacts and add distributed quotas before running concurrent vendor jobs.
+3. Each run starts queued, becomes running, then completed, partial_failure or
+   failed. A queued/running run can transition directly to cancelled. Batches
+   lease 24 jobs for 60 seconds. After a crash, restart the worker. Expired
+   jobs are reclaimed on the next poll. A stale claimant cannot overwrite a
+   reclaimed or cancelled row. Three failed executions lead to dead jobs.
+4. Reproducibility takes priority over mutable live pages. The JSON archives
+   include predictions and metrics. The dataset seed plus source revision
+   reconstructs the inputs. Restore the matching revision for historical replay.
+
+## Recovery
+
+Stop scheduling. Pause writes and workers. From a native checkout use
+`python -c "import sqlite3; sqlite3.connect('bench.db').backup(sqlite3.connect('snapshot.db'))"`.
+For Docker run the same command via docker compose exec api with absolute
+/data paths, then copy snapshot.db out with docker compose cp. Keep backups
+private and off the host. Restore to a new file, verify PRAGMA integrity_check
+returns ok and run counts match, then switch WEBBENCH_DB to that copy.
+Never overwrite the only working database. The schema initializer supports v1
+and rejects newer versions. Roll back application and matching snapshot
+together after a failed migration. Export approved study reports and rotate
+the local database after each study. No automatic retention deletion.
+
+If a credential is exposed, disable live access, revoke and rotate at the
+provider, inspect usage and logs, rotate the write token and restart. Review
+evidence before sharing. This local service does not include tenant isolation,
+production monitoring, TLS termination or access management.
