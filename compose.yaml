@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      WEBBENCH_TOKEN: ${WEBBENCH_TOKEN:-}
+      WEBBENCH_REVISION: ${WEBBENCH_REVISION:-unversioned}
+    volumes: [history:/data]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+  worker:
+    build: .
+    command: ["python","-m","webbench","worker"]
+    network_mode: none
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes: [history:/data]
+volumes:
+  history:

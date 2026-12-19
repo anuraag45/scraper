@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!webbench/
+!webbench/**
+**/__pycache__
