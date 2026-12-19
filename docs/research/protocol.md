@@ -17,3 +17,11 @@ Optimize only a scalar penalty on development data, guard against calibration
 loss, then freeze before scoring holdout. Compare with random, fixed, rules and
 a lightweight classifier of tool success. Never present simulation as LLM behavior.
 Seeds, splits and the test design are public. Template overlap limits generalization.
+
+## Pilot amendment
+
+The v1 smoke test asserted success on all 360 cases for verify. This was a
+ceiling effect, not evidence about real sites. Before fitting policies, switch
+to v2 (seed 1997, 720 tasks), adding invisible Unicode separators and negated
+search distractors across splits. Holdout is unseen during fitting, not an
+independent blind study. Repeated templates invalidate population inference.

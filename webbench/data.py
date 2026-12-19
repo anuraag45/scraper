@@ -4,8 +4,8 @@ import json
 import random
 from functools import lru_cache
 
-VERSION = "catalog-1"
-SEED = 711
+VERSION = "catalog-2"
+SEED = 1997
 SPLITS = ("dev", "calibration", "holdout")
 SUITES = {
     "page": "Recover the catalog title from HTML",
@@ -48,6 +48,8 @@ def render(rng, suite, i, layout):
         if layout == 5:
             block = block.replace("</article>", "")
         source = "p2" if pages else "p1"
+        if layout == 5 and rng.random() < 0.5:
+            block = block.replace(title, title.replace(" ", "\u200b"))
         pages[source] = f"<main>{block}</main>"
         refs = [source]
         signal = ["card", "table", "paged", "template", "sparse", "malformed"][layout]
@@ -58,6 +60,8 @@ def render(rng, suite, i, layout):
                 f"{sku} {region} archived", f"{sku} XX current", "other item"]
         if signal == "noisy":
             docs[2] += f" {sku} {sku} {region}"
+        if rng.random() < 0.2:
+            docs.append(f"{sku} {region} no longer current")
         order = list(range(len(docs)))
         rng.shuffle(order)
         pages = {f"d{j}": docs[n] for j, n in enumerate(order)}
@@ -82,7 +86,7 @@ def dataset(seed=SEED):
     rows = {}
     for split in SPLITS:
         for suite in SUITES:
-            layouts = list(range(6)) * 5
+            layouts = list(range(6)) * 10
             rng.shuffle(layouts)
             for j, layout in enumerate(layouts):
                 key = f"{split}-{suite}-{j:02}"
