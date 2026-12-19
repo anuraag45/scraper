@@ -71,8 +71,8 @@ class Queue(unittest.TestCase):
 
     def test_backup(self):
         run = store.enqueue(self.config)
-        with sqlite3.connect(os.environ["WEBBENCH_DB"]) as src:
-            with sqlite3.connect(self.path/"copy.db") as copy:
+        with contextlib.closing(sqlite3.connect(os.environ["WEBBENCH_DB"])) as src:
+            with contextlib.closing(sqlite3.connect(self.path/"copy.db")) as copy:
                 src.backup(copy)
                 self.assertEqual(copy.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 self.assertEqual(copy.execute("SELECT id FROM runs").fetchone()[0], run)
