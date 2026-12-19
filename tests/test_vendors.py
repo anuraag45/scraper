@@ -55,3 +55,18 @@ class Contracts(unittest.TestCase):
         self.assertEqual(vote["counts"]["invalid"], 1)
         decision = selection(model({"tool": "T0"}), row, {}, 1, True, 6)
         self.assertTrue(decision["compliant"])
+
+    def test_model_protocol(self):
+        from webbench.model_lab import run
+
+        class Abstainer:
+            name = "scripted"
+
+            def ask(self, instruction, data):
+                if "options" in data:
+                    return {"tool": None}
+                return {"verdict": "abstain", "refs": [], "confidence": 0.0}
+
+        output = run([Abstainer()], 1)
+        self.assertEqual(len(output["actions"]), 24)
+        self.assertEqual(output["grading"]["counts"]["abstentions"], 2)

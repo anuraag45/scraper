@@ -37,3 +37,9 @@ class API(unittest.TestCase):
         self.assertEqual(self.client.post("recommendations", json=body, headers=self.headers).json()["tool"], "verify")
         body["cap"] = 1
         self.assertIsNone(self.client.post("recommendations", json=body, headers=self.headers).json()["tool"])
+
+    def test_dashboard(self):
+        for path in ("/", "/app.js", "/style.css", "/openapi.json", "/health/ready"):
+            response = self.client.get("http://testserver"+path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertIn("X-Request-ID", response.headers)

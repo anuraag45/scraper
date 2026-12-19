@@ -21,6 +21,25 @@ def digest(data):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def observe(suite, pages):
+    """Preflight signals from a bounded local snapshot, never from labels."""
+    if suite == "research":
+        return "cross-check"
+    if suite == "search":
+        return "noisy" if any(len(p.split()) > len(set(p.split())) + 1
+                              for p in pages.values()) else "short"
+    page = pages["p1"]
+    if 'rel="next"' in page:
+        return "paged"
+    if "<template>" in page:
+        return "template"
+    if "<table>" in page:
+        return "table"
+    if 'price_color"></b>' in page:
+        return "sparse"
+    return "card" if "</article>" in page else "malformed"
+
+
 def render(rng, suite, i, layout):
     sku = f"WB-{i:05}"
     title = rng.choice(["Café", "અમદાવાદ", "Maße", "Nîmes", "São", "茶"]) + " " + sku
@@ -52,7 +71,6 @@ def render(rng, suite, i, layout):
             block = block.replace(title, title.replace(" ", "\u200b"))
         pages[source] = f"<main>{block}</main>"
         refs = [source]
-        signal = ["card", "table", "paged", "template", "sparse", "malformed"][layout]
     elif suite == "search":
         query = f"{sku} {region} current"
         signal = "noisy" if layout % 2 else "short"
@@ -69,7 +87,6 @@ def render(rng, suite, i, layout):
         truth = refs
     else:
         query = f"Shipping days for {sku}? Require two agreeing sources and no conflict."
-        signal = "cross-check"
         days = rng.randrange(1, 21)
         values = [[days, days], [days, days + 1], [days], [days, days, days],
                   [days, days, days + 2], [days, days]][layout]
@@ -77,7 +94,7 @@ def render(rng, suite, i, layout):
         pages = {f"s{j}": f"{sku} days={v}" for j, v in enumerate(values)}
         truth = days if len(values) >= 2 and len(set(values)) == 1 else None
         refs = list(pages)
-    return dict(query=query, signal=signal, pages=pages, expected=truth, evidence=refs)
+    return dict(query=query, signal=observe(suite, pages), pages=pages, expected=truth, evidence=refs)
 
 
 @lru_cache(maxsize=8)

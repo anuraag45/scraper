@@ -76,3 +76,14 @@ class Queue(unittest.TestCase):
                 src.backup(copy)
                 self.assertEqual(copy.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 self.assertEqual(copy.execute("SELECT id FROM runs").fetchone()[0], run)
+
+    def test_experiment(self):
+        run = store.enqueue(Config().model_dump())
+        store.drain()
+        experiment = store.report(run, experiment=True)["research"]
+        evidence = experiment["policies"]["evidence"]
+        self.assertEqual(evidence["n"], 240)
+        self.assertEqual(experiment["policies"]["reordered"], evidence)
+        self.assertLess(evidence["units"], experiment["policies"]["verify"]["units"])
+        self.assertTrue(all(x["id"].startswith("holdout-") for x in experiment["trace"]))
+        self.assertTrue(all(x["units"] <= 3 for x in experiment["trace"] if x["policy"] == "capped"))

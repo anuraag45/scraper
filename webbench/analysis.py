@@ -107,8 +107,8 @@ def research(rows):
     # Only fixed numeric candidates. Calibration can veto but never retune.
     grid = [0, .01, .03, .05, .08, .12, .2]
     trials = [dict(penalty=p, **trial(dev, p)) for p in grid]
-    candidate = min((r for r in trials if r["success"] >= trials[0]["success"]-.05),
-                    key=lambda r: (r["units"], -r["success"]))
+    candidate = min((r for r in trials[1:] if r["success"] >= trials[0]["success"]-.05),
+                    key=lambda r: (r["units"], -r["success"]), default=trials[0])
     penalty = candidate["penalty"]
     base, proposed = trial(cal, 0), trial(cal, penalty)
     accepted = proposed["success"] >= base["success"]-.05 and proposed["units"] < base["units"]
@@ -143,4 +143,4 @@ def research(rows):
             trace.append(dict(id=i, policy=name, tool=t, units=UNITS[t], success=examples[i][t],
                               regret=max(examples[i].values())-examples[i][t]))
     return dict(policies=outcomes, trials=trials, calibration=[base, proposed],
-                accepted=accepted, penalty=selected, trace=trace)
+                accepted=accepted, candidate=penalty, penalty=selected, trace=trace)

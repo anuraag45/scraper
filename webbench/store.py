@@ -53,6 +53,8 @@ def init():
 
 
 def revision():
+    if os.getenv("WEBBENCH_REVISION"):
+        return os.environ["WEBBENCH_REVISION"]
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], timeout=2,
                                        stderr=subprocess.DEVNULL, text=True).strip()
@@ -127,7 +129,7 @@ def execute(row, tool, fault=False):
     start = time.perf_counter_ns()
     request = task(row)
     if fault and tool == "verify":
-        request = dict(request, pages={k: v.replace("<table>", "<table hidden>").split("<table hidden>")[0]
+        request = dict(request, pages={k: v.split("<table>", 1)[0]
                                        or "<main></main>" for k, v in row["pages"].items()})
     output = retrieve(tool, request)
     ms = (time.perf_counter_ns()-start)/1e6
@@ -144,6 +146,8 @@ def work():
     updates = []
     for item, tool, attempts in jobs:
         try:
+            if attempts >= 3:
+                raise TimeoutError("lease retries exhausted")
             value = execute(dataset(config["seed"])[item], tool, config["fault"])
             state, result, error = "done", json.dumps(value), None
         except Exception as exc:
@@ -214,4 +218,6 @@ def replay(path):
             raise ValueError("replay mismatch")
     if expected or summarize(doc["rows"]) != doc["summary"]:
         raise ValueError("incomplete or inconsistent report")
+    if doc.get("research") and research(doc["rows"]) != doc["research"]:
+        raise ValueError("routing replay mismatch")
     return len(doc["rows"])
