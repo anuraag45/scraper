@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebBench · Catalog retrieval</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><b>∷</b> WebBench</strong><span>Catalog retrieval &nbsp; / &nbsp; v2</span><small>Offline · Synthetic</small></div></header>
+<main class="wrap">
+<div class="bar controls"><label>Run <select id="run"></select></label><a id="export" hidden>Download evidence ↓</a><button id="new">New run</button></div>
+<p id="status" role="status">Loading runs…</p>
+<dialog id="setup"><form id="form">
+<h2>Run control</h2><label>Local write token <input required type="password" autocomplete="off" id="key"></label>
+<label><input type="checkbox" id="fault"> Simulate table loss</label>
+<p>720 cases · 3 offline tools · no API spend</p>
+<button id="start">Queue run</button> <button type="button" id="cancel">Cancel active run</button>
+<button type="button" id="close">Close</button>
+</form></dialog>
+<section id="results" hidden>
+<h1>Which retrieval path earns its cost?</h1>
+<p id="lead"></p>
+<div id="stats"></div>
+<nav aria-label="Report sections">
+<button data-tab="routing" aria-pressed="true">Routing</button>
+<button data-tab="tools">By task</button>
+<button data-tab="cases">Evidence</button>
+<button data-tab="drift">Drift</button>
+<button data-tab="method">Method</button>
+</nav>
+<div id="routing"><h2>Policy comparison <span>Held-out tasks</span></h2>
+<div id="policies"></div><p id="decision"></p></div>
+<div id="tools" hidden><h2>Tool performance <span>All splits</span></h2><div id="summary"></div></div>
+<div id="cases" hidden>
+<h2>Inspect predictions</h2>
+<label>Suite <select id="suite"><option value="">All</option><option>page</option><option>fields</option><option>search</option><option>research</option></select></label>
+<label>Tool <select id="tool"><option value="">All</option><option>basic</option><option>markup</option><option>verify</option></select></label>
+<label><input type="checkbox" id="failed" checked> Failures only</label>
+<p id="count"></p><button id="prev">Previous</button> <button id="next">Next</button>
+<div class="split"><div id="list"></div><pre id="detail"></pre></div></div>
+<div id="drift" hidden><h2>Regression history</h2><p>Matched runs recorded with the compare command. A negative delta indicates lower success.</p><div id="alerts"></div></div>
+<div id="method" hidden><h2>How to read the results</h2>
+<p>Success requires both a correct answer and complete, precise evidence. Search accepts either order of the two relevant documents. Research requires agreement across records or an explicit abstention.</p>
+<p>The evidence policy uses calibration success by observable layout and breaks ties by lower cost. Each task costs 1, 3 or 6 hypothetical units. No vendor is ranked. Timings cover local parsing only.</p>
+<p>Intervals are descriptive 95% Wilson bounds. Repeated HTML templates limit generalization. See the downloaded report for paired differences and individual decisions.</p>
+<pre>python -m webbench run --out report.json
+python -m webbench replay report.json</pre><a href="/docs">API reference</a></div>
+</section>
+</main></body></html>
