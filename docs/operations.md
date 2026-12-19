@@ -23,6 +23,42 @@ full run and create .local, then run `python scripts/browser.py`.
 
 ## Interfaces
 
+### Private custom live lab
+
+Native Python only. The default Compose worker remains offline. Configure both
+the API and worker shells with the same variables before starting them.
+
+PowerShell example (copy the generated token to the second terminal securely):
+
+```powershell
+$env:WEBBENCH_CUSTOM_LIVE = 'yes'
+$env:WEBBENCH_LIVE_HOSTS = 'peps.python.org'
+$env:WEBBENCH_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+python -m uvicorn webbench.api:app
+```
+
+POSIX shell example:
+
+```sh
+export WEBBENCH_CUSTOM_LIVE=yes WEBBENCH_LIVE_HOSTS=peps.python.org
+export WEBBENCH_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(32))')
+python -m uvicorn webbench.api:app
+```
+
+Start `python -m webbench worker` in the other shell, then open `/benchmark.html`.
+All `/api/v1/live/` routes require the token. `GET /api/v1/live/providers` reports
+which local extraction paths are enabled. `POST /api/v1/live/runs` accepts e.g.
+`{"urls":["https://peps.python.org/pep-0440/"],"objective":"Find a version identifier","providers":["direct","lxml"],"expected":{"suffix":".postN"}}`.
+Use an Idempotency-Key header for safe retries. Poll `/api/v1/live/runs/{id}` for
+progress and evidence or `/api/v1/live/runs/{id}/csv` for a comparison export.
+Cancellation prevents queued work and discards a running request's result. A
+request already sent may finish. Crashed worker leases are recorded as failures.
+The global queue admits three runs at once and ten per hour. Keep the API bound
+to loopback. The single shared token gives access to every private run and there
+is no support for multiple tenants, public accounts or automated data retention.
+
+### Synthetic evaluation
+
 - GET /health/live checks process availability. GET /health/ready queries
   the queue. These are not worker heartbeat checks.
 - POST /api/v1/runs with a Bearer token and JSON {} creates 2,160 jobs. Supply

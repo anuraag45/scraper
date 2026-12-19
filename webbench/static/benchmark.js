@@ -1,0 +1,131 @@
+'use strict';
+const get = id => document.getElementById(id);
+let current = null;
+let timer = null;
+let submission = null;
+let requestConfig = null;
+
+async function api(path, options = {}) {
+    const response = await fetch('/api/v1/live/' + path, {...options, headers: {
+        Authorization: 'Bearer ' + get('token').value,
+        ...options.headers
+    }});
+    if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body.detail === 'string' ? body.detail : `Request failed (${response.status})`);
+    }
+    return response;
+}
+
+function showError(error) {
+    get('error').textContent = error.message;
+}
+
+function render(report) {
+    current = report;
+    get('workspace').hidden = false;
+    const counts = {};
+    for (const job of report.jobs) counts[job.state] = (counts[job.state] || 0) + 1;
+    const elapsed = Math.round(((report.ended || Date.now() / 1000) - report.started));
+    get('progress').textContent = `${report.state} · ${elapsed} s · ` + Object.entries(counts).map(([key, n]) => `${n} ${key}`).join(' · ');
+    get('cancel-run').disabled = !['queued', 'running'].includes(report.state);
+    get('start').disabled = ['queued', 'running'].includes(report.state);
+    const summary = get('summary');
+    summary.replaceChildren();
+    for (const row of report.summary) {
+        const tr = document.createElement('tr');
+        for (const value of [row.provider, `${row.successful}/${row.attempts}`, row.median_ms === null ? '—' : `${Math.round(row.median_ms)} ms`, row.literal_coverage === null ? '—' : `${Math.round(row.literal_coverage * 100)}%`]) {
+            const td = document.createElement('td');
+            td.textContent = value;
+            tr.append(td);
+        }
+        summary.append(tr);
+    }
+    get('recommendation').textContent = (report.recommendation ? `Fastest eligible observed path: ${report.recommendation}. ` : 'No eligible recommendation yet. ') + report.limitations;
+    const jobs = get('jobs');
+    jobs.replaceChildren();
+    for (const job of report.jobs) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `${job.n + 1}. ${job.provider} · ${job.state} · ${job.source}`;
+        button.onclick = () => {
+            const {text, ...details} = job.result || {};
+            get('evidence').textContent = JSON.stringify({...job, result: details}, null, 2) + (text ? '\n\nRetrieved text\n\n' + text : '');
+        };
+        jobs.append(button);
+    }
+}
+
+async function refresh(id) {
+    clearTimeout(timer);
+    try {
+        const report = await (await api('runs/' + id)).json();
+        render(report);
+        if (['queued', 'running'].includes(report.state)) timer = setTimeout(() => refresh(id), 1500);
+    } catch (error) { showError(error); }
+}
+
+get('builder').onsubmit = async event => {
+    event.preventDefault();
+    get('start').disabled = true;
+    get('error').textContent = '';
+    try {
+        const config = JSON.stringify({urls: get('urls').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+            objective: get('objective').value, expected: JSON.parse(get('expected').value || '{}'),
+            providers: [...document.querySelectorAll('[name=provider]:checked')].map(box => box.value),
+            deadline_ms: Number(get('deadline').value), text_budget: Number(get('budget').value),
+            repetitions: Number(get('repetitions').value), minimum_reliability: Number(get('reliability').value), minimum_coverage: Number(get('coverage').value)});
+        if (!submission || config !== requestConfig) { submission = crypto.randomUUID(); requestConfig = config; }
+        const report = await (await api('runs', {method: 'POST', body: config, headers: {'Content-Type': 'application/json', 'Idempotency-Key': submission}})).json();
+        submission = null;
+        clearTimeout(timer);
+        render(report);
+        await refresh(report.id);
+    } catch (error) { showError(error); }
+    finally { get('start').disabled = Boolean(current && ['queued', 'running'].includes(current.state)); }
+};
+
+get('cancel-run').onclick = async () => {
+    try {
+        await api('runs/' + current.id + '/cancel', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}});
+        await refresh(current.id);
+    } catch (error) { showError(error); }
+};
+
+get('availability').onclick = async () => {
+    try {
+        const result = await (await api('providers')).json();
+        get('availability-result').textContent = Object.values(result).map(p => `${p.label}: ${p.available ? 'enabled' : 'disabled'}`).join(' · ');
+    } catch (error) { showError(error); }
+};
+
+get('history-button').onclick = async () => {
+    try {
+        const runs = await (await api('runs')).json();
+        get('history').hidden = false;
+        get('history-list').replaceChildren();
+        for (const run of runs) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${new Date(run.started * 1000).toLocaleString()} · ${run.state}`;
+            button.onclick = () => refresh(run.id);
+            get('history-list').append(button);
+        }
+        if (!runs.length) get('history-list').textContent = 'No private runs yet.';
+    } catch (error) { showError(error); }
+};
+
+function download(blob, filename) {
+    const anchor = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+get('report-json').onclick = () => download(new Blob([JSON.stringify(current, null, 2)], {type: 'application/json'}), 'webbench-live.json');
+get('report-csv').onclick = async () => {
+    try { download(await (await api('runs/' + current.id + '/csv')).blob(), 'webbench-live.csv'); }
+    catch (error) { showError(error); }
+};

@@ -1,5 +1,57 @@
 # WebBench
 
+WebBench compares web retrieval methods so engineering teams can choose tools that
+meet their application's accuracy, reliability, latency and resource constraints.
+
+- [Public research dashboard](https://webbench-theta.vercel.app) — explore two
+  recorded live studies and the synthetic routing benchmark in your browser.
+- Run a private custom benchmark in a local checkout (instructions below).
+- [Original JavaScript scraper](https://github.com/anuraag45/scraper/tree/main)
+  — the secondary legacy branch. WebBench is the default project on GitHub.
+
+Quality and cost depend on the workload. For example, a documentation agent
+may need three exact identifiers within a strict time budget. Comparing the
+same pages across paths exposes both missing facts and missed deadlines.
+The published research measures those trade-offs on two distinct workloads.
+
+## Run a custom benchmark locally
+
+The private lab accepts up to five operator-approved public URLs and compares two
+local extraction paths over independent HTTP requests. It records responses,
+literal coverage, failures, elapsed time, and a configuration suitable for reruns.
+The public Vercel site continues to serve the published studies.
+
+1. Install Python 3.12 and the dependencies below.
+2. Configure `WEBBENCH_CUSTOM_LIVE=yes`, an exact host allowlist in
+   `WEBBENCH_LIVE_HOSTS` and a random `WEBBENCH_TOKEN` of at least 24 characters.
+   Only include sources whose access terms permit your workload.
+3. Start `python -m uvicorn webbench.api:app` and `python -m webbench worker` in
+   separate terminals with the same environment and database file.
+4. Open [the private benchmark builder](http://127.0.0.1:8000/benchmark.html).
+   Enter the token, URLs, objective, optional expected literal values, deadline,
+   text byte budget and repetitions. Select Run Benchmark.
+5. Observe queued/running/completed requests, then inspect each evidence record.
+   Export the JSON report or the CSV comparison. Use Load private history to
+   reopen previous experiments. Copy the recorded configuration to rerun it.
+
+An example URL is `https://peps.python.org/pep-0440/` with an objective to retrieve
+version specifications and expected literals `{"date":"18-Mar-2013","suffix":".postN"}`.
+Literal coverage measures presence within the retained text. It cannot determine
+factual correctness or interpret the objective. Recommendations compare the
+observed eligible paths under the selected reliability and coverage thresholds.
+At least two successful requests are required before a recommendation is shown.
+The lab supports direct document text and LXML main-content text. Hosted vendor
+adapters, general structured extraction, PDF/sharing, multi-user accounts and
+public execution are future work. Infrastructure cost is currently unmeasured.
+
+The following screenshots are from a real local Chromium run against PEP 440.
+Both paths retrieved both expected literals, in 437 ms and 409 ms respectively.
+This single-document smoke test is insufficient for a provider ranking.
+
+![Custom benchmark creation](docs/custom-builder.png)
+
+![Real custom execution results and evidence](docs/custom-live.png)
+
 ## Live study · Which retrieval path meets the deadline?
 
 [Results and per-document evidence](docs/research/public-results.md) ·
@@ -38,7 +90,7 @@ templates and multi-source checks. Track coverage alongside cost per success.
 The cheapest ratio here hides many failures. These are local algorithms and
 hypothetical unit prices. No measured vendor savings or claims about LLM preferences.
 
-[Study and failure analysis](docs/research/results.md) · [Machine-readable findings](experiments/findings.json) · [Protocol](docs/research/protocol.md) · [Engineering map](docs/job-relevance.md)
+[Study and failure analysis](docs/research/results.md) · [Machine-readable findings](experiments/findings.json) · [Protocol](docs/research/protocol.md)
 
 ![Routing report from a completed Chromium CI run](docs/dashboard.png)
 
@@ -78,11 +130,18 @@ flowchart TD
   F --> H[Matched drift alerts]
   G --> I[Dashboard and JSON]
   H --> I
+  J[Private benchmark builder] --> K[Token and URL validation]
+  K --> L[SQLite live queue]
+  L --> M[Worker and pinned HTTP]
+  M --> N[Text and literal coverage]
+  N --> L
+  L --> O[Private comparison and exports]
 ```
 
-A single-host evaluation service with an independent worker process. A separate
-opt-in gateway supports five vendor probes and a structured model experiment.
-There is no path from dashboard input to a live vendor call.
+A single-host evaluation service with an independent worker process. Custom
+retrieval uses operator-allowlisted destinations and does not share tables with
+synthetic run history. A separate opt-in gateway supports five vendor probes
+and a structured model experiment.
 See [operations](docs/operations.md), [provider contracts](docs/providers.md),
 [security](SECURITY.md) and [legacy audit](docs/legacy-audit.md).
 

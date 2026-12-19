@@ -4,7 +4,7 @@ import json
 import time
 from pathlib import Path
 
-from . import store
+from . import live_lab, store
 from .config import Config
 from .data import SEED, manifest
 
@@ -24,7 +24,9 @@ def main():
     cmd = args.command
     store.init()
     if cmd == "worker":
+        live_lab.init()
         while True:
+            live_lab.work()
             store.drain(args.threads)
             time.sleep(1)
     if cmd == "schedule":

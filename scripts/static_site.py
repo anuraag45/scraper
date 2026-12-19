@@ -35,6 +35,7 @@ def build(out):
     catalog = (STATIC/"index.html").read_text(encoding="utf-8")
     catalog = re.sub(r"<dialog.*?</dialog>", "", catalog, flags=re.S)
     catalog = catalog.replace('<button id="new">New run</button>', "")
+    catalog = catalog.replace('<a href="/benchmark.html" class="action">Run Benchmark</a>', "")
     catalog = catalog.replace('href="/live.html"', 'href="/"')
     catalog = catalog.replace('href="/docs">API reference', f'href="{REPO}/tree/webbench">Source and API')
     catalog = catalog.replace("Matched runs recorded with the compare command.",

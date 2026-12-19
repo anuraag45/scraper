@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import store
+from . import live_lab, store
 from .config import Config
 from .data import SUITES, UNITS, VERSION, dataset, manifest
 from .vendors import ENDPOINTS
@@ -24,6 +24,7 @@ from .vendors import ENDPOINTS
 @asynccontextmanager
 async def lifespan(app):
     store.init()
+    live_lab.init()
     yield
 
 
@@ -220,4 +221,5 @@ def public_trial(trial: str):
     return json.loads((Path(__file__).resolve().parents[1]/"experiments"/name).read_text(encoding="utf-8"))
 
 
+app.include_router(live_lab.router)
 app.mount("/", StaticFiles(directory=Path(__file__).parent/"static", html=True), name="dashboard")

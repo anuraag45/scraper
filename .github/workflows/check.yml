@@ -19,6 +19,7 @@ jobs:
       - run: python -m unittest discover -v
       - run: node --check webbench/static/app.js
       - run: node --check webbench/static/live.js
+      - run: node --check webbench/static/benchmark.js
       - run: |
           mkdir -p .local
           python -m webbench run --out .local/run.json
@@ -26,6 +27,7 @@ jobs:
           python scripts/public_export.py
           python -m scripts.static_site
       - run: python -m playwright install --with-deps chromium
+      - run: python -m scripts.live_browser
       - run: |
           python -m uvicorn webbench.api:app &
           curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8000/health/ready

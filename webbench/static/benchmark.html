@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebBench · Custom benchmark</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/benchmark.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><b>∷</b> WebBench</strong><span>Custom Retrieval</span><small>Private workspace</small></div></header>
+<main class="wrap benchmark">
+<nav aria-label="Workspace"><a href="/">Synthetic research</a><a href="/live.html">Recorded live study</a></nav>
+<h1>Run a retrieval benchmark</h1>
+<p>Compare how much useful text two extraction paths retrieve within your time and content budgets.</p>
+<form id="builder">
+<label>Private workspace token <input id="token" type="password" required autocomplete="off"></label>
+<label>Website URLs (one per line, up to five) <textarea id="urls" required rows="3" placeholder="https://peps.python.org/pep-0440/"></textarea></label>
+<label>Retrieval objective <textarea id="objective" required maxlength="500" rows="2" placeholder="Find the PEP creation date and version identifiers."></textarea></label>
+<label>Expected literal answers, optional JSON object <textarea id="expected" rows="3" placeholder='{"date":"18-Mar-2013","version":".postN"}'></textarea></label>
+<p>Without expected answers, results measure retrieval success and latency. Literal presence is a coverage indicator.</p>
+<fieldset><legend>Retrieval paths</legend><label><input type="checkbox" name="provider" value="direct" checked> Direct HTTP · document text</label><label><input type="checkbox" name="provider" value="lxml" checked> LXML · main content</label></fieldset>
+<div class="settings-grid">
+<label>Deadline, ms <input id="deadline" type="number" min="1000" max="15000" value="10000" required></label>
+<label>Text budget, bytes <input id="budget" type="number" min="256" max="32768" value="16384" required></label>
+<label>Repetitions <input id="repetitions" type="number" min="1" max="3" value="1" required></label>
+<label>Minimum reliability <input id="reliability" type="number" min="0" max="1" step="0.01" value="1" required></label>
+<label>Minimum literal coverage <input id="coverage" type="number" min="0" max="1" step="0.01" value="1" required></label>
+</div>
+<div class="bar"><button id="start">Run Benchmark</button><button type="button" id="availability">Check provider availability</button><button type="button" id="history-button">Load private history</button></div>
+</form>
+<p id="availability-result" role="status"></p>
+<section id="history" hidden><h2>Run history</h2><div id="history-list"></div></section>
+<section id="workspace" hidden>
+<h2>Execution progress</h2><p id="progress" role="status"></p><button id="cancel-run" type="button">Cancel run</button>
+<button id="report-json" type="button">Download JSON</button><button id="report-csv" type="button">Download CSV</button>
+<h2>Provider comparison</h2>
+<div class="scroll"><table><thead><tr><th>Path</th><th>Successful</th><th>Median latency</th><th>Literal coverage</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="recommendation"></p>
+<h2>Evidence</h2><div id="jobs"></div><pre id="evidence" aria-live="polite"></pre>
+</section>
+<p id="error" role="alert"></p>
+</main>
+</body></html>
