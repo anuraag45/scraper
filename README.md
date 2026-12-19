@@ -28,14 +28,16 @@ and [security controls](SECURITY.md#public-preview).
 
 1. Open [WebBench Live](https://webbench-live-preview.onrender.com). The free
    server may take about a minute to wake after an idle period.
-2. Enter a public webpage you are authorized to retrieve, describe your objective,
-   and optionally provide expected literal values as a JSON object.
+2. Select **Load a Python documentation example** for a ready-to-run first benchmark,
+   or enter an authorized public webpage and your own objective. Expected literal
+   values are optional.
 3. Select the two extraction paths, deadline, byte budget and repetitions.
    Confirm your access permission and select Run Benchmark.
 4. Inspect progress, the comparison table and each request's evidence. The
    workspace is created automatically and keeps your history private.
 5. Download JSON, CSV or PDF, reopen your history, compare matching completed
-   runs, or delete the run.
+   runs, review evidence with versioned judgments, create a revocable 24-hour
+   summary link, or schedule daily repetitions within the workspace's seven-day lifetime.
 
 In a real public-browser verification on December 19, 2026, both extraction
 paths retrieved the expected `Example Domains` heading from IANA. Direct HTTP
@@ -82,9 +84,10 @@ Literal coverage measures presence within the retained text. It cannot determine
 factual correctness or interpret the objective. Recommendations compare the
 observed eligible paths under the selected reliability and coverage thresholds.
 At least two successful requests are required before a recommendation is shown.
-The lab supports direct document text and LXML main-content text. Hosted vendor
-retrieval adapters, general structured extraction, expiring shares and full account recovery
-are future work. Infrastructure cost is currently unmeasured.
+The lab supports direct document text and LXML main-content text. The private operator
+gateway also supports credentialed Firecrawl and Tavily extraction on a curated public
+corpus. General structured extraction and full account recovery remain open.
+Infrastructure cost is currently unmeasured.
 
 The following screenshots are from a real local Chromium run against PEP 440.
 Both paths retrieved both expected literals, in 437 ms and 409 ms respectively.
@@ -145,6 +148,46 @@ calibration, disagreement, selection regret and a matched bias protocol.
 The model contracts and calculations have offline tests. Hosted execution
 requires explicit opt-in and confirmed free or authorized spending.
 
+### Real Gemini reference evaluation
+
+On December 19, 2026, we sent eight matched questions based on four public
+documentation sources (IANA example domains and Python PEPs 440, 508 and 621)
+to two Gemini Flash-Lite models using an owner-confirmed Free-tier project.
+Each model received the same short source abstracts and exact-answer/citation
+instructions, including two insufficient-evidence cases. Calls had fixed attempt
+caps and enabled neither grounding nor external tools.
+
+| Model | Valid responses | Exact answer + citation | Unsupported answers | Median latency | Free-tier text fee |
+|---|---:|---:|---:|---:|---:|
+| Gemini 3.5 Flash-Lite | 8/8 | 7/8 (87.5%) | 0 | 3,944 ms | $0 |
+| Gemini 3.1 Flash-Lite | 8/8 | 7/8 (87.5%) | 0 | 3,911 ms | $0 |
+| Gemini 3.8 Flash | 0/8 | unavailable | unavailable | — | unknown |
+
+Both Flash-Lite models supplied a source URL on one correct null answer, which
+failed the strict citation rule. The unsupported answer count is a narrow
+hallucination proxy. Gateway elapsed time includes request spacing and network
+overhead. The 3.8 Flash endpoint encountered timeouts/HTTP errors and the circuit
+breaker prevented further attempts. The recorded successful-response token usage
+would cost approximately $0.000881 and $0.000618 respectively at the published
+standard paid rates. Free-tier status was confirmed by the credential owner.
+See [Google pricing](https://aistudio.google.com/docs/pricing) and the
+[initial raw report](experiments/real-source-gemini-v1.json),
+[follow-up raw report](experiments/real-source-gemini-3.1-v1.json).
+
+A separate eight-candidate judge calibration with Gemini 3.5 Flash-Lite achieved
+7/8 agreement, Brier score 0.125 and expected calibration error 0.125. The judge
+reported confidence 1.0 for all eight decisions. Labels are designed deterministic
+reference answers, and independent human labels have yet to be collected. The
+[judge evidence](experiments/real-source-gemini-judge-v1.json) records each decision.
+These small, curated tests do not establish broad model rankings or general
+hallucination rates. Public visitor runs use live retrieval and human review;
+model credentials remain in the private operator environment.
+
+Reproduce a bounded study with `WEBBENCH_LIVE=yes`, a verified free-tier
+`GEMINI_API_KEY` in the environment, and
+`python -m webbench.real_eval --free-tier-confirmed --models gemini-3.5-flash-lite gemini-3.1-flash-lite --out .local/model-comparison.json`.
+Use `--judge gemini-3.5-flash-lite` for the calibration experiment.
+
 ![Routing report from a completed Chromium CI run](docs/dashboard.png)
 
 ## Run locally
@@ -185,6 +228,8 @@ flowchart LR
   G --> D
   D --> H[Private history and exports]
   H --> B
+  D --> I[Versioned reviews and summary shares]
+  J[Daily GitHub Actions trigger] --> C
 ```
 
 Render serves the browser application and one background evaluator on its Free
@@ -192,6 +237,9 @@ web instance. Neon stores run configuration, jobs, evidence and usage
 reservations through verified TLS. The public Vercel dashboard contains only
 published evidence. The live host may sleep when idle. Persisted queued work
 resumes when the application wakes.
+Persistent daily schedules use the same quotas and expire with the workspace.
+The authenticated GitHub Actions trigger uses a separate secret and standard
+free public-repository runners. Scheduled execution is best-effort.
 
 ### Local synthetic evaluation
 
@@ -226,6 +274,6 @@ See [operations](docs/operations.md), [provider contracts](docs/providers.md),
 Independent portfolio research. AI assistance from ChatGPT/Codex was used for
 design, implementation, testing and documentation. The original repository
 provided the Books and Quotes selectors. No vendor commissioned or endorsed
-this work. Live model studies, distributed capacity and cross-domain validation
-remain open. The public sample is synthetic and the evaluation templates are
-shared across splits.
+this work. Independent human-review cohorts, larger real-domain datasets and
+distributed capacity remain open. Synthetic evaluation templates are shared
+across splits. The real model reference study uses curated source abstracts.

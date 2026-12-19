@@ -33,6 +33,7 @@ jobs:
       - run: node --check webbench/static/app.js
       - run: node --check webbench/static/live.js
       - run: node --check webbench/static/benchmark.js
+      - run: node --check webbench/static/share.js
       - run: |
           mkdir -p .local
           python -m webbench run --out .local/run.json

@@ -58,3 +58,15 @@ providers and live model measurements, versioned human review, independently
 verified real-domain datasets, expiring report shares, unattended per-user live
 schedules, full user account recovery, stronger infrastructure isolation for
 browser providers, and measured broad production capacity.
+
+## Extension from `0b8c350`
+
+| Requirement | Implementation and verification | Remaining limit |
+|---|---|---|
+| Actual free-tier Gemini evaluation | `webbench/real_eval.py`, three `experiments/real-source-gemini*.json` records | 16 successful answer evaluations and eight judge decisions; 3.8 Flash failed; wider datasets and independent annotators needed |
+| Cleaner model comparisons | Exact answer and citation, operational coverage, unsupported-claim proxy, gateway timing, token counts and published price estimates | Eight curated source-backed questions are insufficient for statistical model ranking |
+| Versioned review | `webbench/live_extensions.py`, `tests/test_public_live.py`, `scripts/public_browser.py` | User reviews calibrate the literal baseline; independent human model grading cohort remains open |
+| Credentialed extraction | `webbench/credentialed_retrieval.py`, `webbench/vendors.py`, fixture contract in `tests/test_vendors.py` | Firecrawl/Tavily credentials and verified free allowances required for actual vendor runs |
+| Expiring shares | Hashed capability tokens, summary-only snapshot, revocation and expiry, isolated browser reader | Share links intentionally exclude raw evidence and private source information |
+| Persistent scheduling | PostgreSQL schedule records, transactional dispatch preserving quotas, daily GitHub Actions trigger | Best effort; missed runs have no backlog catch-up, seven-day workspace expiry |
+| Visitor onboarding | Ready-made example and browser-verified review, share, schedule and export flows | No account recovery or long-term workspace retention |

@@ -6,6 +6,7 @@ let submission = null;
 let requestConfig = null;
 let publicMode = false;
 let sessionPromise = null;
+let selectedReview = null;
 const modePromise = fetch('/api/v1/live/mode').then(response => response.json()).then(mode => {
     publicMode = mode.public;
     if (publicMode) {
@@ -51,6 +52,11 @@ function showError(error) {
 }
 
 function render(report) {
+    if (!current || current.id !== report.id) {
+        get('review-panel').hidden = true;
+        get('share-link').textContent = '';
+        selectedReview = null;
+    }
     current = report;
     get('workspace').hidden = false;
     const counts = {};
@@ -61,6 +67,8 @@ function render(report) {
     get('start').disabled = ['queued', 'running'].includes(report.state);
     get('report-json').disabled = ['queued', 'running'].includes(report.state);
     get('delete-run').disabled = ['queued', 'running'].includes(report.state);
+    get('sharing').hidden = report.state !== 'completed';
+    get('schedule-panel').hidden = !publicMode || report.state !== 'completed';
     const summary = get('summary');
     summary.replaceChildren();
     for (const row of report.summary) {
@@ -79,11 +87,20 @@ function render(report) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = `${job.n + 1}. ${job.provider} · ${job.state} · ${job.source}`;
-        button.onclick = () => {
+        button.onclick = async () => {
             const {text, ...details} = job.result || {};
             get('evidence').textContent = JSON.stringify({...job, result: details}, null, 2) + (text ? '\n\nRetrieved text\n\n' + text : '');
+            get('review-panel').hidden = job.state !== 'done';
+            if (job.state === 'done') {
+                selectedReview = {run: report.id, job: job.n, revision: 0};
+                try { await loadReviews(); } catch (error) { showError(error); }
+            }
         };
         jobs.append(button);
+    }
+    if (report.state === 'completed') {
+        loadShares().catch(showError);
+        if (publicMode) loadSchedule().catch(showError);
     }
 }
 
@@ -129,6 +146,64 @@ get('example').onclick = () => {
     get('urls').value = 'https://peps.python.org/pep-0440/';
     get('objective').value = 'Retrieve version specification identifiers';
     get('expected').value = '{"date":"18-Mar-2013","suffix":".postN"}';
+    get('urls').focus();
+};
+
+async function post(path, body = {}) {
+    return (await api(path, {method: 'POST', body: JSON.stringify(body), headers: {'Content-Type': 'application/json'}})).json();
+}
+async function loadReviews() {
+    const selection = selectedReview;
+    const rows = await (await api(`runs/${selection.run}/reviews/${selection.job}`)).json();
+    const calibration = await (await api(`runs/${selection.run}/calibration`)).json();
+    if (selectedReview !== selection) return;
+    selection.revision = rows.at(-1)?.revision || 0;
+    get('review-history').textContent = rows.map(r => `Revision ${r.revision} · ${r.verdict}\n${r.rationale}`).join('\n\n') || 'No human review yet.';
+    get('calibration').textContent = `Human versus literal baseline: ${calibration.decisions} decisions · ${calibration.agreement === null ? 'no agreement estimate' : Math.round(calibration.agreement*100)+'% agreement'}`;
+}
+get('review-form').onsubmit = async event => {
+    event.preventDefault();
+    const selection = selectedReview;
+    try {
+        await post(`runs/${selection.run}/reviews/${selection.job}`, {base_revision: selection.revision, verdict: get('verdict').value, rationale: get('rationale').value});
+        get('rationale').value = '';
+        if (selectedReview === selection) await loadReviews();
+    } catch (error) { showError(error); }
+};
+async function loadShares() {
+    const id = current.id;
+    const rows = await (await api(`runs/${id}/shares`)).json();
+    if (current?.id !== id) return;
+    get('share-list').replaceChildren();
+    for (const row of rows) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `Revoke link expiring ${new Date(row.expires*1000).toLocaleString()}`;
+        button.onclick = async () => {
+            try { await post(`runs/${id}/shares/${row.id}/revoke`); get('share-link').textContent = ''; await loadShares(); }
+            catch (error) { showError(error); }
+        };
+        get('share-list').append(button);
+    }
+}
+get('create-share').onclick = async () => {
+    if (!get('share-consent').checked) return showError(new Error('Confirm summary sharing first.'));
+    try {
+        const share = await post(`runs/${current.id}/shares`, {hours:24, consent:true});
+        get('share-link').textContent = new URL(share.path, location.origin).href;
+        await loadShares();
+    } catch (error) { showError(error); }
+};
+async function loadSchedule() {
+    const row = await (await api('schedule')).json();
+    get('schedule-status').textContent = row ? `Next due ${new Date(row.next_due*1000).toLocaleString()} · ${row.last_status || 'pending'}` : 'No active schedule.';
+}
+get('create-schedule').onclick = async () => {
+    if (!confirm('Repeat these authorized requests daily until your workspace expires?')) return;
+    try { await post(`runs/${current.id}/schedule`); await loadSchedule(); } catch (error) { showError(error); }
+};
+get('cancel-schedule').onclick = async () => {
+    try { await post('schedule/cancel'); await loadSchedule(); } catch (error) { showError(error); }
 };
 
 get('delete-run').onclick = async () => {

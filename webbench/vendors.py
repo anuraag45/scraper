@@ -19,6 +19,7 @@ QUERY = "IANA reserved example domains"
 ENDPOINTS = {
     "firecrawl": ("scrape", "https://api.firecrawl.dev/v2/scrape"),
     "tavily": ("search", "https://api.tavily.com/search"),
+    "tavily_extract": ("scrape", "https://api.tavily.com/extract"),
     "exa": ("search", "https://api.exa.ai/search"),
     "parallel": ("search", "https://api.parallel.ai/v1/search"),
     "tinyfish": ("browser", "https://agent.tinyfish.ai/v1/automation/run-sse"),
@@ -33,13 +34,14 @@ def payload(name):
     return {
         "firecrawl": {"url": TARGET, "formats": ["markdown"]},
         "tavily": {"query": QUERY, "max_results": 5},
+        "tavily_extract": {"urls": [TARGET], "extract_depth": "basic"},
         "exa": {"query": QUERY, "numResults": 5, "contents": {"text": True}},
         "parallel": {"search_queries": [QUERY], "max_results": 5},
         "tinyfish": {"url": TARGET, "goal": "Read only. Return the page heading as JSON."},
     }[name]
 
 
-def normalize(name, raw):
+def normalize(name, raw, target=TARGET):
     if name == "tinyfish":
         for line in raw.decode().splitlines():
             if line.startswith("data:"):
@@ -63,7 +65,17 @@ def normalize(name, raw):
     if name == "firecrawl":
         if doc["success"] is not True:
             raise ValueError("scrape failed")
-        return [{"url": TARGET, "text": doc["data"]["markdown"]}]
+        text = doc["data"]["markdown"]
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("empty document")
+        if doc["data"].get("metadata", {}).get("sourceURL", target) != target:
+            raise ValueError("unexpected source")
+        return [{"url": target, "text": text}]
+    if name == "tavily_extract":
+        rows = doc["results"]
+        if len(rows) != 1 or rows[0]["url"] != target or not isinstance(rows[0]["raw_content"], str) or not rows[0]["raw_content"].strip():
+            raise ValueError("missing or unexpected source")
+        return [{"url": target, "text": rows[0]["raw_content"]}]
     hits = []
     for r in doc["results"]:
         text = {"tavily": lambda: r["content"], "exa": lambda: r["text"],
@@ -106,7 +118,7 @@ class Gateway:
         with ThreadPoolExecutor(max_workers=4) as pool:
             return list(pool.map(self.call, names))
 
-    def call(self, name, model_body=None):
+    def call(self, name, model_body=None, *, retrieval_url=None):
         operation, url = ENDPOINTS[name]
         if operation == "model":
             body = model_body
@@ -120,19 +132,30 @@ class Gateway:
                 url += f"/{model}:generateContent"
         else:
             body = payload(name)
+            if retrieval_url is not None:
+                # Only curated public benchmark pages, never a public workspace submission.
+                from .real_eval import CASES
+                if name not in ("firecrawl", "tavily_extract") or retrieval_url not in {case[0] for case in CASES}:
+                    raise ValueError("unsupported credentialed retrieval target")
+                if name == "firecrawl":
+                    body = {"url": retrieval_url, "formats": ["markdown"]}
+                else:
+                    body = {"urls": [retrieval_url], "extract_depth": "basic"}
         record = dict(provider=name, operation=operation, request_id=uuid4().hex,
                       timestamp=datetime.now(timezone.utc).isoformat(),
                       fingerprint=digest([url, body]), usd=None, status=None, attempts=0,
                       error=None, data=None)
-        key = os.getenv(name.upper()+"_API_KEY")
+        key = os.getenv(("TAVILY" if name == "tavily_extract" else name.upper())+"_API_KEY")
         if self.transport is None:
             if name == "local":
                 if os.getenv("WEBBENCH_LOCAL_MODEL") != "yes" or "cloud" in str(body.get("model", "")).lower():
                     raise PermissionError("requires a local-only model opt-in")
             elif not key or os.getenv("WEBBENCH_LIVE") != "yes":
                 raise PermissionError("requires explicit live opt-in and key")
+            if (retrieval_url is not None or name == "tavily_extract") and (os.getenv("WEBBENCH_PUBLIC") == "yes" or name not in os.getenv("WEBBENCH_VERIFIED_FREE_PROVIDERS", "").split(",")):
+                raise PermissionError("credentialed retrieval requires a private operator and verified free provider")
         key = key or "fixture"
-        headers = ({"Authorization": "Bearer "+key} if name in ("openai", "tavily", "firecrawl")
+        headers = ({"Authorization": "Bearer "+key} if name in ("openai", "tavily", "tavily_extract", "firecrawl")
                    else {"x-api-key": key})
         if name == "anthropic":
             headers["anthropic-version"] = "2026-10-21"
@@ -176,7 +199,7 @@ class Gateway:
                                 if len(raw)+len(chunk) > 1_000_000:
                                     raise ValueError("oversize")
                                 raw.extend(chunk)
-                            record.update(data=normalize(name, raw), error=None)
+                            record.update(data=normalize(name, raw, retrieval_url or TARGET), error=None)
                             if operation == "model":
                                 meta = json.loads(raw)
                                 record["usage"] = meta.get("usage") or meta.get("usageMetadata")

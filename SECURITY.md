@@ -35,6 +35,17 @@ own runs. Requests are rate-limited, and daily global, workspace, connection-sou
 and hostname quotas reserve every intended job transactionally, including cancelled
 jobs. The public configuration allows four jobs per run and one active job globally.
 
+Human reviews are append-only and owner-scoped, bound to a hash of the retained
+result and protected by optimistic revision checks. A report share is an explicit
+bearer capability containing a redacted provider summary. It expires in at most
+24 hours, stores only the token hash, and can be revoked by its owner. The link
+uses a URL fragment and the viewer sends the token in an Authorization header.
+Shared summaries exclude private URLs, evidence, objectives and review notes.
+Deleting a run removes its shares and reviews. Daily schedules are bounded by
+signed workspace expiry, retain the original source quota and reserve normal
+execution quotas on every dispatch. The independent scheduler secret is stored
+in Render and GitHub Actions, with no access to visitor reports.
+
 Public URL entry accepts conventional public HTTP(S) DNS hostnames, default
 ports and no credentials/fragments. Direct IP, local/internal names, mixed
 public/private DNS results, reserved IPv4/IPv6, IPv6 transition addresses and

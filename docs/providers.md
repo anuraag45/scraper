@@ -15,6 +15,7 @@ and access permissions before any live use. Never compare these signals directly
 |---|---|---|---|
 | firecrawl | Markdown | FIRECRAWL_API_KEY | [v2 scrape](https://docs.firecrawl.dev/api-reference/endpoint/scrape) |
 | tavily | Search | TAVILY_API_KEY | [Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) |
+| tavily_extract | Document extraction | TAVILY_API_KEY | [Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) |
 | exa | Search | EXA_API_KEY | [Search](https://exa.ai/docs/reference/search) |
 | parallel | Search | PARALLEL_API_KEY | [v1 search](https://docs.parallel.ai/api-reference/search/web) |
 | tinyfish | Browser | TINYFISH_API_KEY | [TinyAgent tutorial](https://docs.tinyfish.ai/) |
@@ -27,6 +28,16 @@ Fixture tests use handwritten minimal envelopes. They test parsing and
 selected request fields, not provider availability, pricing, terms or quality.
 No live paid study was run. Probe vendor responses are discarded after scoring
 and hashing. Results have unknown USD cost. The attempt cap is not a dollar cap.
+
+For private credentialed document extraction, confirm a free allowance at each
+provider, set its key in the operator's process environment and set
+`WEBBENCH_LIVE=yes` and `WEBBENCH_VERIFIED_FREE_PROVIDERS=firecrawl,tavily_extract`.
+Run `python -m webbench.credentialed_retrieval firecrawl tavily_extract`.
+The CLI sends only four curated documentation URLs to the fixed HTTPS origins,
+records response hashes, byte counts, literal coverage and latency, and caps
+attempts at four per selected provider across the run. Arbitrary visitor URLs
+are excluded. Actual Firecrawl and Tavily calls require separately confirmed
+credentials; the contracts are tested with HTTP fixtures.
 
 ## Optional paid studies
 

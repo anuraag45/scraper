@@ -1,0 +1,429 @@
+{
+  "dataset": "curated-public-source-abstracts-v1",
+  "pricing_source": "https://aistudio.google.com/docs/pricing",
+  "limitations": "Eight hand-curated factual items; abstracts, not live retrieval. Exact match includes citation. Unsupported claim count is a narrow hallucination proxy. Latency includes gateway overhead. Paid estimate is hypothetical; Free tier verified by key owner, not an invoice.",
+  "rows": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 1,
+      "source": "https://www.iana.org/help/example-domains",
+      "abstract": "IANA maintains example.com and example.org as documentation domains. They cannot be registered or transferred.",
+      "question": "Which example domain ends in .org?",
+      "expected": "example.org",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": "example.org",
+      "citation": "https://www.iana.org/help/example-domains",
+      "call": {
+        "provider": "gemini",
+        "request_id": "b6983a66a15a40678a2b02aa8d2b95ca",
+        "ms": 1507.453,
+        "usage": {
+          "promptTokenCount": 103,
+          "candidatesTokenCount": 26,
+          "totalTokenCount": 129,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 103
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 2,
+      "source": "https://www.iana.org/help/example-domains",
+      "abstract": "IANA maintains example.com and example.org as documentation domains. They cannot be registered or transferred.",
+      "question": "Which organization originally proposed example.org?",
+      "expected": null,
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": true,
+      "answer": null,
+      "citation": null,
+      "call": {
+        "provider": "gemini",
+        "request_id": "f1ec107d03ad4791b5933b49c099c07f",
+        "ms": 3513.926,
+        "usage": {
+          "promptTokenCount": 103,
+          "candidatesTokenCount": 10,
+          "totalTokenCount": 113,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 103
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 3,
+      "source": "https://peps.python.org/pep-0440/",
+      "abstract": "Python version identifiers may include a post-release segment written .postN and a development release segment written .devN.",
+      "question": "What is the canonical development release suffix?",
+      "expected": ".devN",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": ".devN",
+      "citation": "https://peps.python.org/pep-0440/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "ad5339ec828c45d08b983140002eada0",
+        "ms": 4170.899,
+        "usage": {
+          "promptTokenCount": 110,
+          "candidatesTokenCount": 35,
+          "totalTokenCount": 145,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 110
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 4,
+      "source": "https://peps.python.org/pep-0440/",
+      "abstract": "Python version identifiers may include a post-release segment written .postN and a development release segment written .devN.",
+      "question": "What is the canonical post-release suffix?",
+      "expected": ".postN",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": ".postN",
+      "citation": "https://peps.python.org/pep-0440/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "6c2c86a45072456985c2808c9f38fe93",
+        "ms": 3841.054,
+        "usage": {
+          "promptTokenCount": 111,
+          "candidatesTokenCount": 29,
+          "totalTokenCount": 140,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 111
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 5,
+      "source": "https://peps.python.org/pep-0508/",
+      "abstract": "The dependency specification PEP was created 11-Nov-2015. The platform_machine environment marker corresponds to platform.machine().",
+      "question": "What environment marker returns the machine type?",
+      "expected": "platform_machine",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": "platform_machine",
+      "citation": "https://peps.python.org/pep-0508/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "fcf7c03795c245a88b6a3e9fb373b3ae",
+        "ms": 3962.263,
+        "usage": {
+          "promptTokenCount": 116,
+          "candidatesTokenCount": 36,
+          "totalTokenCount": 152,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 116
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 6,
+      "source": "https://peps.python.org/pep-0508/",
+      "abstract": "The dependency specification PEP was created 11-Nov-2015. The platform_machine environment marker corresponds to platform.machine().",
+      "question": "On what date was this PEP created? Use DD-Mon-YYYY.",
+      "expected": "11-Nov-2015",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": "11-Nov-2015",
+      "citation": "https://peps.python.org/pep-0508/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "b669217dfabd40cf88e6d7ed621a687b",
+        "ms": 4144.712,
+        "usage": {
+          "promptTokenCount": 123,
+          "candidatesTokenCount": 42,
+          "totalTokenCount": 165,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 123
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 7,
+      "source": "https://peps.python.org/pep-0621/",
+      "abstract": "The requires-python project metadata field maps to the core metadata field Requires-Python.",
+      "question": "Which project field sets the required Python version?",
+      "expected": "requires-python",
+      "correct": true,
+      "unsupported_claim": false,
+      "abstained": false,
+      "answer": "requires-python",
+      "citation": "https://peps.python.org/pep-0621/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "ff79f228c9604dc7ae2278b88920143e",
+        "ms": 3924.813,
+        "usage": {
+          "promptTokenCount": 104,
+          "candidatesTokenCount": 36,
+          "totalTokenCount": 140,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 104
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "case": 8,
+      "source": "https://peps.python.org/pep-0621/",
+      "abstract": "The requires-python project metadata field maps to the core metadata field Requires-Python.",
+      "question": "What is the minimum Python version of the project being described?",
+      "expected": null,
+      "correct": false,
+      "unsupported_claim": false,
+      "abstained": true,
+      "answer": null,
+      "citation": "https://peps.python.org/pep-0621/",
+      "call": {
+        "provider": "gemini",
+        "request_id": "003c867b9d204d399209df151b49db57",
+        "ms": 4042.271,
+        "usage": {
+          "promptTokenCount": 107,
+          "candidatesTokenCount": 33,
+          "totalTokenCount": 140,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 107
+            }
+          ],
+          "serviceTier": "standard"
+        },
+        "error": null,
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 1,
+      "source": "https://www.iana.org/help/example-domains",
+      "abstract": "IANA maintains example.com and example.org as documentation domains. They cannot be registered or transferred.",
+      "question": "Which example domain ends in .org?",
+      "expected": "example.org",
+      "error": "timeout",
+      "call": {
+        "provider": "gemini",
+        "request_id": "d82126b944a8445ba92a29796a757cda",
+        "ms": 25082.912,
+        "usage": null,
+        "error": "timeout",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 2,
+      "source": "https://www.iana.org/help/example-domains",
+      "abstract": "IANA maintains example.com and example.org as documentation domains. They cannot be registered or transferred.",
+      "question": "Which organization originally proposed example.org?",
+      "expected": null,
+      "error": "http_error",
+      "call": {
+        "provider": "gemini",
+        "request_id": "4c9c76e9cc5d454ca93cfa25b18df11f",
+        "ms": 2842.069,
+        "usage": null,
+        "error": "http_error",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 3,
+      "source": "https://peps.python.org/pep-0440/",
+      "abstract": "Python version identifiers may include a post-release segment written .postN and a development release segment written .devN.",
+      "question": "What is the canonical development release suffix?",
+      "expected": ".devN",
+      "error": "timeout",
+      "call": {
+        "provider": "gemini",
+        "request_id": "e29ead020b2a4a68b4944ab196fa2ffb",
+        "ms": 26243.484,
+        "usage": null,
+        "error": "timeout",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 4,
+      "source": "https://peps.python.org/pep-0440/",
+      "abstract": "Python version identifiers may include a post-release segment written .postN and a development release segment written .devN.",
+      "question": "What is the canonical post-release suffix?",
+      "expected": ".postN",
+      "error": "circuit_open",
+      "call": {
+        "provider": "gemini",
+        "request_id": "d264ef543188490696a671122ff3ae6d",
+        "ms": 6.686,
+        "usage": null,
+        "error": "circuit_open",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 5,
+      "source": "https://peps.python.org/pep-0508/",
+      "abstract": "The dependency specification PEP was created 11-Nov-2015. The platform_machine environment marker corresponds to platform.machine().",
+      "question": "What environment marker returns the machine type?",
+      "expected": "platform_machine",
+      "error": "circuit_open",
+      "call": {
+        "provider": "gemini",
+        "request_id": "ce34195c444147e89cd065a66f332068",
+        "ms": 5.964,
+        "usage": null,
+        "error": "circuit_open",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 6,
+      "source": "https://peps.python.org/pep-0508/",
+      "abstract": "The dependency specification PEP was created 11-Nov-2015. The platform_machine environment marker corresponds to platform.machine().",
+      "question": "On what date was this PEP created? Use DD-Mon-YYYY.",
+      "expected": "11-Nov-2015",
+      "error": "circuit_open",
+      "call": {
+        "provider": "gemini",
+        "request_id": "a9cdc99d7fcd47ae81e9bfed8e5684fa",
+        "ms": 5.736,
+        "usage": null,
+        "error": "circuit_open",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 7,
+      "source": "https://peps.python.org/pep-0621/",
+      "abstract": "The requires-python project metadata field maps to the core metadata field Requires-Python.",
+      "question": "Which project field sets the required Python version?",
+      "expected": "requires-python",
+      "error": "circuit_open",
+      "call": {
+        "provider": "gemini",
+        "request_id": "1ba4450df62c49e8b31d6114c608727c",
+        "ms": 5.876,
+        "usage": null,
+        "error": "circuit_open",
+        "usd": null
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "case": 8,
+      "source": "https://peps.python.org/pep-0621/",
+      "abstract": "The requires-python project metadata field maps to the core metadata field Requires-Python.",
+      "question": "What is the minimum Python version of the project being described?",
+      "expected": null,
+      "error": "circuit_open",
+      "call": {
+        "provider": "gemini",
+        "request_id": "8b0df7893844456dbd769d0c8828cad4",
+        "ms": 5.785,
+        "usage": null,
+        "error": "circuit_open",
+        "usd": null
+      }
+    }
+  ],
+  "summary": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "attempts": 8,
+      "valid": 8,
+      "correct": 7,
+      "accuracy": 0.875,
+      "unsupported_claims": 0,
+      "median_ms": 3943.538,
+      "input_tokens": 877,
+      "output_tokens": 247,
+      "usage_records": 8,
+      "configured_free_tier_usd": 0,
+      "hypothetical_paid_usd": 0.0008805999999999999
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "attempts": 8,
+      "valid": 0,
+      "correct": 0,
+      "accuracy": 0.0,
+      "unsupported_claims": 0,
+      "median_ms": null,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "usage_records": 0,
+      "configured_free_tier_usd": null,
+      "hypothetical_paid_usd": null
+    }
+  ]
+}

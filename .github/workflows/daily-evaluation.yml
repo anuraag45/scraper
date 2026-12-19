@@ -1,0 +1,23 @@
+name: Daily live evaluation
+"on":
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: webbench-daily-evaluation
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      WEBBENCH_SCHEDULER_SECRET: ${{ secrets.WEBBENCH_SCHEDULER_SECRET }}
+    steps:
+      - name: Dispatch authorized due evaluations
+        run: |
+          test -n "$WEBBENCH_SCHEDULER_SECRET"
+          curl --fail --silent --show-error --max-time 120 \
+            -H "Authorization: Bearer $WEBBENCH_SCHEDULER_SECRET" \
+            -H 'Content-Type: application/json' --data '{}' \
+            https://webbench-live-preview.onrender.com/api/v1/live/scheduler/tick

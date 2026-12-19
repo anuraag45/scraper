@@ -40,6 +40,20 @@ class Contracts(unittest.TestCase):
         self.assertEqual(mock(None, 0).remaining, 0)
         self.assertEqual(mock(lambda req: None, 0).call("exa")["error"], "attempt_cap")
 
+    def test_credentialed_extract_contract(self):
+        from webbench.real_eval import PEP508, assess
+        def handle(req):
+            self.assertEqual(req.url.host, "api.tavily.com")
+            self.assertEqual(req.url.path, "/extract")
+            self.assertEqual(json.loads(req.content)["urls"], [PEP508])
+            return httpx.Response(200, json={"results": [{"url": PEP508, "raw_content": "platform_machine"}]})
+        gateway = mock(handle)
+        self.assertEqual(gateway.call("tavily_extract", retrieval_url=PEP508)["data"][0]["text"], "platform_machine")
+        with self.assertRaises(ValueError):
+            gateway.call("firecrawl", retrieval_url="https://127.0.0.1/")
+        self.assertTrue(assess({"answer": None, "citation": None}, None, PEP508)["correct"])
+        self.assertTrue(assess({"answer": "invented", "citation": PEP508}, None, PEP508)["unsupported_claim"])
+
     def test_grading(self):
         row = dataset()["calibration-research-01"]
 

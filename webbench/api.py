@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import live_access, live_db, live_lab, store
+from . import live_access, live_db, live_extensions, live_lab, store
 from .config import Config
 from .data import SUITES, UNITS, VERSION, dataset, manifest
 from .vendors import ENDPOINTS
@@ -150,6 +150,15 @@ def independent_fixtures():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@app.get(prefix+"/datasets/gemini-reference-v1")
+def gemini_reference():
+    directory = Path(__file__).resolve().parents[1]/"experiments"
+    return {key: json.loads((directory/name).read_text(encoding="utf-8")) for key, name in {
+        "initial_comparison": "real-source-gemini-v1.json",
+        "followup_comparison": "real-source-gemini-3.1-v1.json",
+        "judge_calibration": "real-source-gemini-judge-v1.json"}.items()}
+
+
 @app.post(prefix+"/runs", status_code=202)
 def enqueue(config: Config, idempotency_key: Annotated[str | None, Header(max_length=100)] = None):
     return store.status(store.enqueue(config.model_dump(), idempotency_key))
@@ -265,6 +274,7 @@ def public_trial(trial: str):
 
 
 app.include_router(live_lab.router)
+app.include_router(live_extensions.router)
 
 
 @app.get("/", include_in_schema=False)

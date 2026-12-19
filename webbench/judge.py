@@ -52,7 +52,7 @@ class Chat:
             result = self.gateway.call(self.provider, body)
         except PermissionError as exc:
             raise RuntimeError("provider_credentials_or_opt_in_required") from exc
-        self.last_call = {key: result.get(key) for key in ("provider", "request_id", "ms", "usage", "error", "usd")}
+        self.last_call = {key: result.get(key) for key in ("provider", "request_id", "ms", "usage", "error", "usd", "status", "attempts")}
         if result["error"]:
             raise RuntimeError(result["error"])
         return result["data"]

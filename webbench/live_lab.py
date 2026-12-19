@@ -29,6 +29,17 @@ CREATE TABLE IF NOT EXISTS live_jobs (
 CREATE INDEX IF NOT EXISTS live_queue ON live_jobs(state,lease);
 CREATE TABLE IF NOT EXISTS live_usage (kind TEXT NOT NULL, scope TEXT NOT NULL, at DOUBLE PRECISION NOT NULL, amount INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS live_usage_scope ON live_usage(kind,scope,at);
+CREATE TABLE IF NOT EXISTS live_reviews (
+ run TEXT NOT NULL REFERENCES live_runs(id) ON DELETE CASCADE, job INTEGER NOT NULL,
+ revision INTEGER NOT NULL, verdict TEXT NOT NULL, rationale TEXT NOT NULL,
+ evidence_hash TEXT NOT NULL, created DOUBLE PRECISION NOT NULL, PRIMARY KEY(run,job,revision));
+CREATE TABLE IF NOT EXISTS live_shares (
+ id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES live_runs(id) ON DELETE CASCADE,
+ token_hash TEXT UNIQUE NOT NULL, snapshot TEXT NOT NULL, expires DOUBLE PRECISION NOT NULL);
+CREATE TABLE IF NOT EXISTS live_schedules (
+ principal TEXT PRIMARY KEY, config TEXT NOT NULL, source TEXT NOT NULL,
+ next_due DOUBLE PRECISION NOT NULL, expires DOUBLE PRECISION NOT NULL,
+ last_run TEXT, last_status TEXT);
 """
 
 wake = threading.Event()
@@ -96,7 +107,7 @@ def score(config, result):
     return result
 
 
-def enqueue(config, token, principal="operator", source="operator"):
+def enqueue_locked(conn, config, token, principal="operator", source="operator"):
     if not enabled():
         raise HTTPException(503, "custom retrieval is disabled; configure an authorized host allowlist")
     run = uuid.uuid4().hex
@@ -104,31 +115,36 @@ def enqueue(config, token, principal="operator", source="operator"):
     if token is not None and principal != "operator":
         token = hashlib.sha256(f"{principal}:{token}".encode()).hexdigest()
     jobs = [(url, provider) for _ in range(config["repetitions"]) for url in config["urls"]
-            for provider in config["providers"]]
+        for provider in config["providers"]]
+    previous = conn.execute("SELECT id,config FROM live_runs WHERE token=?", (token,)).fetchone()
+    if previous:
+        if previous["config"] != raw:
+            raise ValueError("idempotency conflict")
+        return previous["id"]
+    if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE ended IS NULL") >= 3:
+        raise HTTPException(429, "live queue full")
+    if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE started>?", (time.time() - 3600,)) >= 10:
+        raise HTTPException(429, "hourly live run limit")
+    if live_access.public_mode():
+        if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE principal=? AND ended IS NULL", (principal,)):
+            raise HTTPException(429, "finish or cancel your current run first")
+        conn.execute("DELETE FROM live_usage WHERE at<?", (time.time() - 86400,))
+        live_access.reserve(conn, "jobs", "global", len(jobs), live_access.GLOBAL_JOBS)
+        live_access.reserve(conn, "jobs", principal, len(jobs), live_access.WORKSPACE_JOBS)
+        live_access.reserve(conn, "jobs", "source:" + source, len(jobs), live_access.SOURCE_JOBS)
+        hosts = [urlsplit(url).hostname for url, _ in jobs]
+        for host in set(hosts):
+            live_access.reserve(conn, "hosts", host, hosts.count(host), live_access.HOST_JOBS)
+    conn.execute("INSERT INTO live_runs(id,token,config,state,started,ended,principal) VALUES(?,?,?,?,?,NULL,?)",
+                 (run, token, raw, "queued", time.time(), principal))
+    conn.executemany("INSERT INTO live_jobs(run,n,url,provider,state) VALUES(?,?,?,?,'queued')",
+                     [(run, n, url, provider) for n, (url, provider) in enumerate(jobs)])
+    return run
+
+
+def enqueue(config, token, principal="operator", source="operator"):
     with live_db.transaction() as conn:
-        previous = conn.execute("SELECT id,config FROM live_runs WHERE token=?", (token,)).fetchone()
-        if previous:
-            if previous["config"] != raw:
-                raise ValueError("idempotency conflict")
-            return previous["id"]
-        if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE ended IS NULL") >= 3:
-            raise HTTPException(429, "live queue full")
-        if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE started>?", (time.time() - 3600,)) >= 10:
-            raise HTTPException(429, "hourly live run limit")
-        if live_access.public_mode():
-            if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE principal=? AND ended IS NULL", (principal,)):
-                raise HTTPException(429, "finish or cancel your current run first")
-            conn.execute("DELETE FROM live_usage WHERE at<?", (time.time() - 86400,))
-            live_access.reserve(conn, "jobs", "global", len(jobs), live_access.GLOBAL_JOBS)
-            live_access.reserve(conn, "jobs", principal, len(jobs), live_access.WORKSPACE_JOBS)
-            live_access.reserve(conn, "jobs", "source:" + source, len(jobs), live_access.SOURCE_JOBS)
-            hosts = [urlsplit(url).hostname for url, _ in jobs]
-            for host in set(hosts):
-                live_access.reserve(conn, "hosts", host, hosts.count(host), live_access.HOST_JOBS)
-        conn.execute("INSERT INTO live_runs(id,token,config,state,started,ended,principal) VALUES(?,?,?,?,?,NULL,?)",
-                     (run, token, raw, "queued", time.time(), principal))
-        conn.executemany("INSERT INTO live_jobs(run,n,url,provider,state) VALUES(?,?,?,?,'queued')",
-                         [(run, n, url, provider) for n, (url, provider) in enumerate(jobs)])
+        run = enqueue_locked(conn, config, token, principal, source)
     wake.set()
     return run
 
@@ -356,6 +372,8 @@ def delete_run(run: str, principal: str = Depends(live_access.access)):
 def cleanup():
     with live_db.transaction() as conn:
         cutoff = time.time() - live_access.SESSION_AGE
+        conn.execute("DELETE FROM live_shares WHERE expires<=?", (time.time(),))
+        conn.execute("DELETE FROM live_schedules WHERE expires<=?", (time.time(),))
         conn.execute("DELETE FROM live_jobs WHERE run IN (SELECT id FROM live_runs WHERE principal<>'operator' AND ended<?)", (cutoff,))
         conn.execute("DELETE FROM live_runs WHERE principal<>'operator' AND ended<?", (cutoff,))
         conn.execute("DELETE FROM live_usage WHERE at<?", (time.time() - 86400,))
@@ -366,10 +384,12 @@ def worker_loop(stop):
     cleanup_at = 0
     while not stop.is_set():
         try:
+            from .live_extensions import dispatch_due
             if time.monotonic() - cleanup_at > 600 or cleanup_at == 0:
                 cleanup()
                 cleanup_at = time.monotonic()
             wake.clear()
+            dispatch_due()
             if work():
                 continue
             with live_db.transaction() as conn:

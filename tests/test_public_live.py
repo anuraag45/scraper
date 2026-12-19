@@ -37,6 +37,7 @@ class PublicWorkflow(unittest.TestCase):
         self.second = self.enterContext(TestClient(app, base_url="https://testserver"))
         if self.postgres_url:
             with live_db.transaction() as connection:
+                connection.execute("DELETE FROM live_schedules")
                 connection.execute("DELETE FROM live_jobs")
                 connection.execute("DELETE FROM live_runs")
                 connection.execute("DELETE FROM live_usage")
@@ -115,6 +116,52 @@ class PublicWorkflow(unittest.TestCase):
         self.session(self.second)
         with patch.object(live_access, "GLOBAL_JOBS", 8):
             self.assertEqual(self.submit(self.second, "global").status_code, 429)
+
+    def test_versioned_reviews_share_capability_and_schedule(self):
+        self.session(self.first)
+        self.session(self.second)
+        run = self.submit(self.first).json()["id"]
+        prefix = self.path + "/" + run
+        with patch.object(live_lab, "retrieve_isolated", side_effect=result), patch.object(live_lab.time, "sleep"):
+            self.assertTrue(live_lab.work())
+            self.assertTrue(live_lab.work())
+        review = {"base_revision": 0, "verdict": "pass", "rationale": "Title present"}
+        self.assertEqual(self.second.post(prefix+"/reviews/0", json=review, headers=self.origin).status_code, 404)
+        self.assertEqual(self.first.post(prefix+"/reviews/0", json=review, headers=self.origin).status_code, 201)
+        self.assertEqual(self.first.post(prefix+"/reviews/0", json=review, headers=self.origin).status_code, 409)
+        self.assertEqual(self.first.post(prefix+"/reviews/0", json=dict(review, base_revision=1, verdict="fail"), headers=self.origin).status_code, 201)
+        self.assertEqual(len(self.first.get(prefix+"/reviews/0").json()), 2)
+        self.assertEqual(self.first.get(prefix+"/calibration").json()["agreement"], 0)
+        self.assertEqual(self.second.post(prefix+"/shares", json={"consent": True}, headers=self.origin).status_code, 404)
+        share = self.first.post(prefix+"/shares", json={"consent": True}, headers=self.origin)
+        self.assertEqual(share.status_code, 201, share.text)
+        share = share.json()
+        url = "/api/v1/live/shared"
+        auth = {"Authorization": "Share " + share["path"].split("#")[1]}
+        public = self.second.get(url, headers=auth).json()
+        self.assertIn("summary", public)
+        self.assertNotIn("jobs", public)
+        self.assertNotIn("config", public)
+        self.assertEqual(self.second.post(prefix+"/shares/"+share["id"]+"/revoke", json={}, headers=self.origin).status_code, 404)
+        self.assertEqual(self.first.post(prefix+"/shares/"+share["id"]+"/revoke", json={}, headers=self.origin).status_code, 200)
+        self.assertEqual(self.second.get(url, headers=auth).status_code, 404)
+        expired = self.first.post(prefix+"/shares", json={"consent": True}, headers=self.origin).json()
+        with live_db.transaction() as conn:
+            conn.execute("UPDATE live_shares SET expires=? WHERE id=?", (time.time()-1, expired["id"]))
+        self.assertEqual(self.second.get(url, headers={"Authorization": "Share "+expired["path"].split("#")[1]}).status_code, 404)
+        self.assertEqual(self.second.post(prefix+"/schedule", json={}, headers=self.origin).status_code, 404)
+        schedule = self.first.post(prefix+"/schedule", json={}, headers=self.origin)
+        self.assertEqual(schedule.status_code, 201, schedule.text)
+        self.assertIsNone(self.second.get("/api/v1/live/schedule").json())
+        with live_db.transaction() as conn:
+            conn.execute("UPDATE live_schedules SET next_due=?", (time.time()-1,))
+        with patch.dict(os.environ, WEBBENCH_SCHEDULER_SECRET="s"*40):
+            tick = "/api/v1/live/scheduler/tick"
+            self.assertEqual(self.first.post(tick, json={}, headers=self.origin).status_code, 401)
+            self.assertEqual(self.first.post(tick, json={}, headers={"Authorization": "Bearer "+"s"*40}).json()["queued"], 1)
+            self.assertEqual(self.first.post(tick, json={}, headers={"Authorization": "Bearer "+"s"*40}).json()["queued"], 0)
+        self.assertEqual(self.first.post("/api/v1/live/schedule/cancel", json={}, headers=self.origin).status_code, 200)
+        self.assertEqual(self.first.post(prefix+"/delete", json={}, headers=self.origin).status_code, 200)
 
     def test_matched_history_and_rerun(self):
         self.session(self.first)

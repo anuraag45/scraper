@@ -6,6 +6,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt && useradd --create
 COPY webbench ./webbench
 COPY experiments/pep-*.json ./experiments/
 COPY experiments/text-fixtures-v1.json ./experiments/
+COPY experiments/real-source-gemini*.json ./experiments/
 USER bench
 EXPOSE 8000
 CMD ["python","-m","uvicorn","webbench.api:app","--host","0.0.0.0","--port","8000"]

@@ -10,8 +10,10 @@
 <header><div class="wrap bar"><strong><b>∷</b> WebBench</strong><span>Custom Retrieval</span><small id="workspace-mode">Private workspace</small></div></header>
 <main class="wrap benchmark">
 <nav aria-label="Workspace"><a href="/" id="research-link">Synthetic research</a><a href="/live.html" id="study-link">Recorded live study</a></nav>
+<p><a href="/api/v1/datasets/gemini-reference-v1">Gemini model comparison and judge calibration evidence (JSON)</a></p>
 <h1>Run a retrieval benchmark</h1>
 <p>Compare how much useful text two extraction paths retrieve within your time and content budgets.</p>
+<p><strong>First benchmark?</strong> <button type="button" id="example">Load a Python documentation example</button> Confirm permission, then select Run Benchmark. Results appear below as each retrieval finishes.</p>
 <form id="builder">
 <label id="token-row">Private workspace token <input id="token" type="password" required autocomplete="off"></label>
 <p id="public-notice" hidden>Your browser creates a private workspace automatically. Runs are retained for seven days while the workspace credential is valid. Four requests per run, eight per workspace per day.</p>
@@ -28,7 +30,7 @@
 <label>Minimum literal coverage <input id="coverage" type="number" min="0" max="1" step="0.01" value="1" required></label>
 </div>
 <label id="authorization-row" hidden><input type="checkbox" id="authorized"> I have permission to retrieve these public pages and will respect their access restrictions.</label>
-<div class="bar"><button id="start">Run Benchmark</button><button type="button" id="example">Use example</button><button type="button" id="availability">Check provider availability</button><button type="button" id="history-button">Load private history</button></div>
+<div class="bar"><button id="start">Run Benchmark</button><button type="button" id="availability">Check provider availability</button><button type="button" id="history-button">Load private history</button></div>
 </form>
 <p id="availability-result" role="status"></p>
 <section id="history" hidden><h2>Run history</h2><div id="history-list"></div></section>
@@ -46,6 +48,10 @@
 <div class="bar"><select id="baseline" aria-label="Baseline run"><option value="">Choose baseline</option></select><button type="button" id="compare-run">Compare</button></div>
 <pre id="comparison" hidden></pre>
 <h2>Evidence</h2><div id="jobs"></div><pre id="evidence" aria-live="polite"></pre>
+<section id="review-panel" hidden><h3>Human review</h3><p>Evaluate the selected retrieval against its objective and evidence. Each saved judgment creates a revision.</p>
+<form id="review-form"><label>Verdict <select id="verdict"><option>pass</option><option>fail</option><option>abstain</option></select></label><label>Rationale <textarea id="rationale" required maxlength="800"></textarea></label><button>Save revision</button></form><pre id="review-history"></pre><pre id="calibration"></pre></section>
+<section id="sharing" hidden><h3>Share a report</h3><p>Anyone with the link can view the provider summary for up to 24 hours. Private URLs, expected answers, evidence and notes are excluded.</p><label><input id="share-consent" type="checkbox"> I agree to share this summary.</label><button id="create-share" type="button">Create 24-hour link</button><p id="share-link" role="status"></p><div id="share-list"></div></section>
+<section id="schedule-panel" hidden><h3>Repeat daily</h3><p>Schedule this configuration until workspace expiry. Runs are subject to normal quotas and may be delayed while the free service sleeps.</p><button id="create-schedule" type="button">Schedule daily</button><button id="cancel-schedule" type="button">Cancel schedule</button><p id="schedule-status" role="status"></p></section>
 </section>
 <p id="error" role="alert"></p>
 </main>

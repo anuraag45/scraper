@@ -48,6 +48,28 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
         assert page.locator("#summary tr", has_text="1/1").count() == 2
         page.locator("#jobs button").first.click()
         page.locator("#evidence", has_text="literal_checks").wait_for()
+        page.locator("#rationale").fill("Verified expected text against retained evidence.")
+        page.locator("#review-form button").click()
+        page.locator("#review-history", has_text="Revision 1").wait_for()
+        page.locator("#share-consent").check()
+        page.locator("#create-share").click()
+        page.locator("#share-link", has_text="/share.html#").wait_for()
+        link = page.locator("#share-link").text_content()
+        shared_context = browser.new_context()
+        shared_page = shared_context.new_page()
+        shared_page.goto(link)
+        shared_page.locator("#shared-summary tr").first.wait_for()
+        assert shared_page.locator("#shared-summary tr").count() == 2
+        page.locator("#share-list button").first.click()
+        page.locator("#share-list button").first.wait_for(state="detached")
+        shared_page.reload()
+        shared_page.locator("#share-status", has_text="invalid, expired or revoked").wait_for()
+        shared_context.close()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#create-schedule").click()
+        page.locator("#schedule-status", has_text="Next due").wait_for()
+        page.locator("#cancel-schedule").click()
+        page.locator("#schedule-status", has_text="No active schedule").wait_for()
         with page.expect_download() as download:
             page.locator("#report-json").click()
         report = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
@@ -85,7 +107,8 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         print(json.dumps({"mode": "real" if real else "fixture", "state": report["state"], "summary": report["summary"],
-                          "isolation": "passed", "local_url_rejection": "passed", "history": "passed", "mobile": "passed"}))
+                          "isolation": "passed", "local_url_rejection": "passed", "history": "passed", "mobile": "passed",
+                          "review": "passed", "sharing_and_revocation": "passed", "schedule_create_cancel": "passed"}))
         browser.close()
 
 
