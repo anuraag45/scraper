@@ -30,9 +30,10 @@ def transaction():
             yield connection
         return
     import psycopg
+    import certifi
     from psycopg.rows import dict_row
 
-    options = {"sslmode": "verify-full", "sslrootcert": "system"}
+    options = {"sslmode": "verify-full", "sslrootcert": certifi.where()}
     if (os.getenv("WEBBENCH_LOCAL_PUBLIC_TEST") == "yes"
             and urlsplit(url).hostname in {"localhost", "127.0.0.1"}):
         options = {"sslmode": "disable"}

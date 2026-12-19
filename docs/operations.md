@@ -43,7 +43,7 @@ Set `WEBBENCH_PUBLIC=yes`, `WEBBENCH_CUSTOM_LIVE=yes`, `WEBBENCH_SESSION_SECRET`
 to a randomly generated secret of at least 32 characters, and
 `WEBBENCH_LIVE_DATABASE_URL` to the dedicated Neon PostgreSQL URI in Render's
 secret settings. Never put these values in source or logs. The application
-enforces full TLS certificate verification with the system trust store. Render
+enforces full TLS certificate and hostname verification with the bundled Mozilla CA trust store. Render
 provides the external hostname automatically; on another host set
 `WEBBENCH_PUBLIC_HOST` explicitly. Configure `/health/live` as the platform
 health endpoint so frequent background health probes do not wake the database.
