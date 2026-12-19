@@ -26,10 +26,17 @@ jobs:
       - run: |
           python -m uvicorn webbench.api:app &
           curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8000/health/ready
+          server=$!
+          trap 'kill "$server"' EXIT
           python scripts/browser.py
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard
           path: .local/dashboard.png
-      - run: docker compose config --quiet && docker build -t webbench .
+      - run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 90
+          python scripts/check_stack.py
+      - if: always()
+        run: docker compose down
       - run: pip-audit -r requirements.txt

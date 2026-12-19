@@ -22,6 +22,8 @@ hypothetical unit prices. No measured vendor savings or claims about LLM prefere
 
 [Study and failure analysis](docs/research/results.md) · [Machine-readable findings](experiments/findings.json) · [Protocol](docs/research/protocol.md) · [Engineering map](docs/job-relevance.md)
 
+![Routing report from a completed Chromium CI run](docs/dashboard.png)
+
 ## Run locally
 
 Python 3.12. Activate a virtual environment first. No API keys required.
