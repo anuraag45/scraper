@@ -1,0 +1,35 @@
+name: Offline checks
+"on": [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt ruff mypy pip-audit playwright
+      - run: ruff check --select E9,F63,F7,F82 webbench tests scripts
+      - run: mypy --ignore-missing-imports --follow-imports=skip webbench/config.py
+      - run: python -m unittest discover -v
+      - run: node --check webbench/static/app.js
+      - run: |
+          mkdir -p .local
+          python -m webbench run --out .local/run.json
+          python -m webbench replay .local/run.json
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          python -m uvicorn webbench.api:app &
+          curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8000/health/ready
+          python scripts/browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: .local/dashboard.png
+      - run: docker compose config --quiet && docker build -t webbench .
+      - run: pip-audit -r requirements.txt
