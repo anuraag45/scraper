@@ -12,6 +12,7 @@ from webbench.data import dataset, digest
 STATIC = Path("webbench/static")
 SOURCE = Path("experiments")
 REPO = "https://github.com/anuraag45/scraper"
+LIVE_APP = "https://webbench-live-preview.onrender.com/"
 ARCHIVE = Path(".local/webbench.zip")
 
 
@@ -24,6 +25,9 @@ def build(out):
     emit("style.css", (STATIC/"style.css").read_text(encoding="utf-8"))
     study = (STATIC/"live.html").read_text(encoding="utf-8")
     study = study.replace('href="/">← Catalog benchmark', 'href="/catalog.html">Explore synthetic benchmark')
+    study = study.replace('<a href="/catalog.html">Explore synthetic benchmark</a>',
+                          f'<div class="bar"><a class="action" href="{LIVE_APP}">Run Benchmark</a> '
+                          '<a href="/catalog.html">Explore synthetic benchmark</a></div>')
     study = study.replace("All three identifiers", "All three facts")
     emit("index.html", study)
     live = (STATIC/"live.js").read_text(encoding="utf-8")
@@ -35,7 +39,8 @@ def build(out):
     catalog = (STATIC/"index.html").read_text(encoding="utf-8")
     catalog = re.sub(r"<dialog.*?</dialog>", "", catalog, flags=re.S)
     catalog = catalog.replace('<button id="new">New run</button>', "")
-    catalog = catalog.replace('<a href="/benchmark.html" class="action">Run Benchmark</a>', "")
+    catalog = catalog.replace('<a href="/benchmark.html" class="action">Run Benchmark</a>',
+                              f'<a href="{LIVE_APP}" class="action">Run Benchmark</a>')
     catalog = catalog.replace('href="/live.html"', 'href="/"')
     catalog = catalog.replace('href="/docs">API reference', f'href="{REPO}/tree/webbench">Source and API')
     catalog = catalog.replace("Matched runs recorded with the compare command.",

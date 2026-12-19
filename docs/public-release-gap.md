@@ -25,3 +25,31 @@ Baseline: `12c920b`. The baseline suite passed 33 tests on Windows. The precedin
 - A free web service cannot guarantee uninterrupted scheduled execution after idle suspension. Queue state survives in PostgreSQL and resumes when a visitor wakes the service. Continuous unattended scheduled research requires additional authorized infrastructure.
 
 Priority is the public user path, with bounded retrieval, independently authenticated workspaces, durable quotas, run recovery, progress, evidence and exports. Research extensions remain separate from the release path.
+
+## Verified public release evidence
+
+The public application is deployed at [WebBench Live](https://webbench-live-preview.onrender.com)
+on a Free Render web service with a dedicated Free Neon PostgreSQL 16 project in Oregon.
+The Render workspace had no payment card on file and Neon reported a Free organization.
+The public site keeps the static Vercel research dashboard available separately.
+
+The deployed HTTPS browser smoke test submitted `www.iana.org/help/example-domains`
+and observed two successful independent requests. Direct HTTP took 1,359.82 ms;
+LXML main-content extraction took 1,302.18 ms. Both returned the expected literal
+heading. PostgreSQL independently reported two completed job rows. A fresh browser
+session could reopen its own history and download JSON and CSV; an independent
+browser was denied access, and a loopback URL was rejected. The mobile layout
+passed the horizontal-overflow check. These observations establish the visitor
+workflow, not a ranking or a factual-accuracy evaluation.
+
+The [initial public CI run](https://github.com/anuraag45/scraper/actions/runs/50466977567)
+passed the full 46-case suite including the disposable PostgreSQL service, browser
+tests, Docker and dependency audit. Certificate verification on the first hosting
+attempt was corrected by explicitly configuring the Mozilla CA bundle without
+relaxing hostname verification. The deployed source revision for the successful
+browser test was `986da2156a7148fdfa3cbd524801cd4a6ad99bfd`.
+
+Remaining gaps include paid or credentialed providers and live judges, versioned
+human review, new independent domain datasets, PDF and expiring report shares,
+persistent unattended schedules, full user account recovery, stronger infrastructure
+egress isolation for future browser providers, and measured production capacity.

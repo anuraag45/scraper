@@ -22,17 +22,22 @@ def fixture(url, provider, budget, timeout):
                 sha256="fixture", retained_bytes=15)
 
 
-def verify(url, real):
+def verify(url, real, entry=None, source="https://www.iana.org/help/example-domains", literal="Example Domains"):
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("WEBBENCH_BROWSER_EXECUTABLE") or None)
         visitor = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
         page = visitor.new_page()
-        page.goto(url, wait_until="domcontentloaded", timeout=120000)
+        page.goto(entry or url, wait_until="domcontentloaded", timeout=120000)
+        if entry:
+            page.locator("#summary", has_text="Defuddle").wait_for(timeout=120000)
+            Path(".local").mkdir(exist_ok=True)
+            page.screenshot(path=".local/public-research-home.png")
+            page.get_by_role("link", name="Run Benchmark").click()
         page.locator("#public-notice").wait_for(timeout=120000)
         assert not page.locator("#token-row").is_visible()
-        page.locator("#urls").fill("https://www.iana.org/help/example-domains")
-        page.locator("#objective").fill("Retrieve the heading for reserved example domains")
-        page.locator("#expected").fill('{"heading":"Example Domains"}')
+        page.locator("#urls").fill(source)
+        page.locator("#objective").fill("Retrieve the expected information from this webpage")
+        page.locator("#expected").fill(json.dumps({"target": literal}))
         page.locator("#authorized").check()
         page.locator("#deadline").fill("15000")
         if real:
@@ -103,10 +108,13 @@ def local(real):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", help="explicitly authorized public preview origin")
+    parser.add_argument("--entry", help="optional public research entry URL containing Run Benchmark")
+    parser.add_argument("--source", default="https://www.iana.org/help/example-domains")
+    parser.add_argument("--literal", default="Example Domains")
     parser.add_argument("--live", action="store_true", help="make real requests during local smoke test")
     args = parser.parse_args()
     if args.url:
-        verify(args.url, True)
+        verify(args.url, True, args.entry, args.source, args.literal)
     elif args.live:
         local(True)
     else:

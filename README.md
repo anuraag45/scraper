@@ -3,8 +3,10 @@
 WebBench compares web retrieval methods so engineering teams can choose tools that
 meet their application's accuracy, reliability, latency and resource constraints.
 
+- [Run a live benchmark](https://webbench-live-preview.onrender.com) — submit
+  an authorized public webpage and compare two real extraction paths.
 - [Public research dashboard](https://webbench-theta.vercel.app) — explore two
-  recorded live studies and the synthetic routing benchmark in your browser.
+  recorded live studies and the synthetic routing benchmark or select Run Benchmark.
 - Run custom benchmarks in a local checkout or configure a bounded public
   preview with [deployment instructions](docs/operations.md#public-preview-deployment).
 - [Original JavaScript scraper](https://github.com/anuraag45/scraper/tree/main)
@@ -22,12 +24,43 @@ literal presence, and the two live paths use the same HTTP stack with different
 text extraction strategies. See [release gap analysis](docs/public-release-gap.md)
 and [security controls](SECURITY.md#public-preview).
 
+## Try the public preview
+
+1. Open [WebBench Live](https://webbench-live-preview.onrender.com). The free
+   server may take about a minute to wake after an idle period.
+2. Enter a public webpage you are authorized to retrieve, describe your objective,
+   and optionally provide expected literal values as a JSON object.
+3. Select the two extraction paths, deadline, byte budget and repetitions.
+   Confirm your access permission and select Run Benchmark.
+4. Inspect progress, the comparison table and each request's evidence. The
+   workspace is created automatically and keeps your history private.
+5. Download JSON or CSV, reopen your history, or delete the run.
+
+In a real public-browser verification on December 19, 2026, both extraction
+paths retrieved the expected `Example Domains` heading from IANA. Direct HTTP
+took 1,360 ms and LXML took 1,302 ms, including worker startup and robots checks.
+The preview recorded two successful jobs in PostgreSQL. It correctly abstained
+from recommending a winner with one request per path. A second browser was
+denied access to the original run, and local network URL submission was rejected.
+
+A second verification started from the original Vercel homepage and submitted
+PEP 508. Both paths found `platform_machine`, with observed elapsed times of
+1,405 ms and 1,083 ms. These are individual request timings, with no general
+performance ranking inferred.
+
+![Original Vercel research homepage with live benchmark navigation](docs/research-home-live.png)
+
+![Public benchmark form from the deployed application](docs/public-builder.png)
+
+![Public benchmark comparison and evidence from the verified IANA run](docs/public-results.png)
+
 ## Run a custom benchmark locally
 
 The private lab accepts up to five operator-approved public URLs and compares two
 local extraction paths over independent HTTP requests. It records responses,
 literal coverage, failures, elapsed time, and a configuration suitable for reruns.
-The public Vercel site continues to serve the published studies.
+The recorded Vercel site serves the published studies and the live application
+uses the same extraction engine with PostgreSQL-backed private workspaces.
 
 1. Install Python 3.12 and the dependencies below.
 2. Configure `WEBBENCH_CUSTOM_LIVE=yes`, an exact host allowlist in
@@ -49,8 +82,8 @@ factual correctness or interpret the objective. Recommendations compare the
 observed eligible paths under the selected reliability and coverage thresholds.
 At least two successful requests are required before a recommendation is shown.
 The lab supports direct document text and LXML main-content text. Hosted vendor
-adapters, general structured extraction, PDF/sharing, multi-user accounts and
-public execution are future work. Infrastructure cost is currently unmeasured.
+adapters, general structured extraction, PDF/sharing and full account recovery
+are future work. Infrastructure cost is currently unmeasured.
 
 The following screenshots are from a real local Chromium run against PEP 440.
 Both paths retrieved both expected literals, in 437 ms and 409 ms respectively.
@@ -126,6 +159,29 @@ findings. Run IDs, clocks, revision and timings change. See
 [the research notes](docs/research/results.md) for replay without regeneration.
 
 ## How it works
+
+### Public application
+
+```mermaid
+flowchart LR
+  A[Vercel research site] -->|Run Benchmark| B[FastAPI visitor workspace]
+  B --> C[Session, URL and quota validation]
+  C --> D[(Neon PostgreSQL queue)]
+  D --> E[Bounded background evaluator]
+  E --> F[Isolated pinned HTTP retrieval]
+  F --> G[Literal scoring and evidence]
+  G --> D
+  D --> H[Private history and exports]
+  H --> B
+```
+
+Render serves the browser application and one background evaluator on its Free
+web instance. Neon stores run configuration, jobs, evidence and usage
+reservations through verified TLS. The public Vercel dashboard contains only
+published evidence. The live host may sleep when idle. Persisted queued work
+resumes when the application wakes.
+
+### Local synthetic evaluation
 
 ```mermaid
 flowchart TD
