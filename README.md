@@ -7,6 +7,7 @@ meet their application's accuracy, reliability, latency and resource constraints
   an authorized public webpage and compare two real extraction paths.
 - [Public research dashboard](https://webbench-theta.vercel.app) — explore two
   recorded live studies and the synthetic routing benchmark or select Run Benchmark.
+- If the live preview is starting, open the [recorded benchmark screenshot](docs/public-results.png) and [synthetic study results](docs/research/results.md). These are available directly from GitHub without the preview backend.
 - Run custom benchmarks in a local checkout or configure a bounded public
   preview with [deployment instructions](docs/operations.md#public-preview-deployment).
 - [Original JavaScript scraper](https://github.com/anuraag45/scraper/tree/main)
