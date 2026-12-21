@@ -60,7 +60,7 @@ class LiveConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     urls: list[str] = Field(min_length=1, max_length=5)
     objective: str = Field(min_length=1, max_length=500)
-    expected: dict[str, str] = Field(default_factory=dict, max_length=10)
+    expected: dict[str, str | list[str]] = Field(default_factory=dict, max_length=10)
     providers: list[str] = Field(min_length=1, max_length=2)
     repetitions: int = Field(default=1, ge=1, le=3)
     deadline_ms: int = Field(default=10000, ge=1000, le=15000)
@@ -80,9 +80,12 @@ class LiveConfig(BaseModel):
                 validate_url(url)
             except RetrievalError as exc:
                 raise ValueError(str(exc)) from exc
-        if any(not key.strip() or len(key) > 100 or not value.strip() or len(value) > 200
-               for key, value in self.expected.items()):
-            raise ValueError("invalid expected literal")
+        for key, value in self.expected.items():
+            scoped = key.startswith(("https://", "http://")) or isinstance(value, list)
+            values = value if isinstance(value, list) else [value]
+            if (not key.strip() or (scoped and key not in self.urls) or (not scoped and len(key) > 100)
+                    or not 1 <= len(values) <= 10 or any(not v.strip() or len(v) > 200 for v in values)):
+                raise ValueError("expected answers must be named strings or submitted URL keys with one to ten strings")
         if live_access.public_mode() and (len(self.urls) * len(self.providers) * self.repetitions > 4
                                           or self.text_budget > 16384):
             raise ValueError("public workspace maximum is four requests per run and 16384 bytes per response")
@@ -98,13 +101,33 @@ def enabled():
 router = APIRouter(prefix="/api/v1/live")
 
 
+def expected_for(config, source):
+    checks = {}
+    for key, value in config.get("expected", {}).items():
+        if key in config.get("urls", []):
+            if key == source:
+                for index, literal in enumerate(value if isinstance(value, list) else [value]):
+                    checks[f"{key}#{index+1}"] = literal
+        elif isinstance(value, str):
+            checks[key] = value
+    return checks
+
+
 def score(config, result):
     text = " ".join(result.get("text", "").casefold().split())
     checks = {key: {"expected": value, "present": " ".join(value.casefold().split()) in text}
-              for key, value in config["expected"].items()}
+              for key, value in expected_for(config, result.get("source")).items()} if not result.get("error") else {}
     result.update(literal_checks=checks, literal_coverage=(sum(c["present"] for c in checks.values()) / len(checks)
-                                                         if checks else None), factual_accuracy=None)
+                                                         if checks else None), factual_accuracy=None,
+                  coverage_status="retrieval_failed" if result.get("error") else "measured" if checks else "no_expectations")
     return result
+
+
+def coverage_summary(results):
+    checks = [item for result in results for item in result.get("literal_checks", {}).values()]
+    return dict(literal_coverage=sum(c["present"] for c in checks)/len(checks) if checks else None,
+                matched_literals=sum(c["present"] for c in checks), expected_literals=len(checks),
+                coverage_status="measured" if checks else "no_expectations" if results else "no_successful_retrieval")
 
 
 def enqueue_locked(conn, config, token, principal="operator", source="operator"):
@@ -211,14 +234,14 @@ def report(run, principal="operator", include_text=True):
         good = [j["result"] for j in cohort if j["state"] == "done"]
         completed = len(good)
         latency = statistics.median(r["ms"] for r in good) if good else None
-        coverage = (sum(r["literal_coverage"] for r in good) / len(cohort) if config["expected"] else None)
+        coverage = coverage_summary(good)
         retained = [r["retained_bytes"] for r in good if "retained_bytes" in r]
         deadline_hits = sum(r["ms"] <= config["deadline_ms"] for r in good)
         summary.append(dict(provider=provider, attempts=len(cohort), successful=completed,
                             success_rate=completed / len(cohort), median_ms=latency,
                             deadline_success_rate=deadline_hits / len(cohort),
                             median_retained_bytes=statistics.median(retained) if retained else None,
-                            literal_coverage=coverage, factual_accuracy=None, vendor_cost_usd=0.0,
+                            **coverage, per_url=[dict(source=url, **coverage_summary([j["result"] for j in cohort if j["source"] == url and j["state"] == "done"])) for url in config["urls"]], factual_accuracy=None, vendor_cost_usd=0.0,
                             total_cost_usd=None))
     eligible = [r for r in summary if r["successful"] >= 2 and r["median_ms"] is not None
                 and r["success_rate"] >= config["minimum_reliability"]
