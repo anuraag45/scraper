@@ -7,6 +7,7 @@ import logging
 import os
 import random
 import math
+import re
 import statistics
 import threading
 import time
@@ -127,6 +128,13 @@ def score(config, result):
     result.update(literal_checks=checks, literal_coverage=(sum(c["present"] for c in checks.values()) / len(checks)
                                                          if checks else None), factual_accuracy=None,
                   coverage_status="retrieval_failed" if result.get("error") else "measured" if checks else "no_expectations")
+    if not result.get("error"):
+        words = re.findall(r"\w+", text)
+        keywords = set(re.findall(r"\w{3,}", config.get("objective", "").casefold())) - {"the", "and", "for", "from", "with", "find", "retrieve", "this", "that", "into"}
+        grams = list(zip(words, words[1:], words[2:], words[3:], words[4:]))
+        result.update(expected_completeness=result["literal_coverage"],
+                      keyword_coverage=len(keywords & set(words))/len(keywords) if keywords else None,
+                      duplicate_content_ratio=1-len(set(grams))/len(grams) if grams else None)
     return result
 
 
@@ -260,6 +268,8 @@ def report(run, principal="operator", include_text=True):
                             failures=sum(j["state"] == "failed" for j in cohort),
                             deadline_success_rate=deadline_hits / len(cohort),
                             median_retained_bytes=statistics.median(retained) if retained else None,
+                            truncated_requests=sum(bool(r.get("truncated")) for r in good),
+                            quality={key: statistics.mean(values) if (values := [r[key] for r in good if r.get(key) is not None]) else None for key in ("expected_completeness", "keyword_coverage", "duplicate_content_ratio", "boilerplate_ratio")},
                             **coverage, per_url=[dict(source=url, **coverage_summary([j["result"] for j in cohort if j["source"] == url and j["state"] == "done"])) for url in config["urls"]], factual_accuracy=None, vendor_cost_usd=0.0,
                             total_cost_usd=None))
     eligible = [r for r in summary if r["successful"] >= 5 and r["median_ms"] is not None

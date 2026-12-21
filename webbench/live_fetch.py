@@ -185,7 +185,7 @@ def check_robots(url, deadline):
         time.sleep(delay)
 
 
-def extract_text(raw, provider, budget):
+def extract_text(raw, provider, budget, metrics=None):
     try:
         raw.decode("utf-8")
         encoding = "utf-8"
@@ -194,6 +194,8 @@ def extract_text(raw, provider, budget):
     document = html.fromstring(raw, parser=html.HTMLParser(no_network=True, encoding=encoding))
     for node in document.xpath("//script|//style|//noscript|//template|//iframe"):
         node.drop_tree()
+    if metrics is not None:
+        boilerplate = [" ".join(node.text_content().split()) for node in document.xpath("//nav|//footer|//aside|//header")]
     if provider == "lxml":
         for node in document.xpath("//nav|//footer|//aside"):
             node.drop_tree()
@@ -205,6 +207,11 @@ def extract_text(raw, provider, budget):
     retained = encoded[:budget].decode("utf-8", errors="ignore")
     if not retained:
         raise RetrievalError("empty_content")
+    if metrics is not None:
+        words = retained.casefold().split()
+        segments = {part.casefold() for part in boilerplate if part}
+        contaminated = sum(len(part.split()) for part in segments if part in retained.casefold())
+        metrics["boilerplate_ratio"] = min(1.0, contaminated/len(words)) if words else None
     return retained, len(encoded)
 
 
@@ -215,7 +222,7 @@ def retrieve(url, provider, budget, timeout_ms):
     try:
         check_robots(url, deadline)
         raw, final = fetch(url, deadline)
-        retained, size = extract_text(raw, provider, budget)
+        retained, size = extract_text(raw, provider, budget, result)
         result.update(final_url=final, body_bytes=len(raw), text_bytes=size,
                       text=retained, retained_bytes=len(retained.encode()),
                       truncated=len(retained.encode()) < size,
