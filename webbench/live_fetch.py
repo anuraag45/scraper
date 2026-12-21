@@ -186,7 +186,12 @@ def check_robots(url, deadline):
 
 
 def extract_text(raw, provider, budget):
-    document = html.fromstring(raw, parser=html.HTMLParser(no_network=True))
+    try:
+        raw.decode("utf-8")
+        encoding = "utf-8"
+    except UnicodeDecodeError:
+        encoding = None
+    document = html.fromstring(raw, parser=html.HTMLParser(no_network=True, encoding=encoding))
     for node in document.xpath("//script|//style|//noscript|//template|//iframe"):
         node.drop_tree()
     if provider == "lxml":
@@ -213,6 +218,7 @@ def retrieve(url, provider, budget, timeout_ms):
         retained, size = extract_text(raw, provider, budget)
         result.update(final_url=final, body_bytes=len(raw), text_bytes=size,
                       text=retained, retained_bytes=len(retained.encode()),
+                      truncated=len(retained.encode()) < size,
                       sha256=hashlib.sha256(raw).hexdigest())
     except RetrievalError as exc:
         result["error"] = str(exc)

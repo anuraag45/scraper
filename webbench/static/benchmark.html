@@ -24,7 +24,7 @@
 <fieldset><legend>Retrieval paths</legend><label><input type="checkbox" name="provider" value="direct" checked> Direct HTTP · document text</label><label><input type="checkbox" name="provider" value="lxml" checked> LXML · main content</label></fieldset>
 <div class="settings-grid">
 <label>Deadline, ms <input id="deadline" type="number" min="1000" max="15000" value="10000" required></label>
-<label>Text budget, bytes <input id="budget" type="number" min="256" max="32768" value="16384" required></label>
+<label>Text budget, bytes <input id="budget" type="number" min="256" max="65536" value="50000" required></label>
 <label>Repetitions <input id="repetitions" type="number" min="1" max="3" value="1" required></label>
 <label>Minimum reliability <input id="reliability" type="number" min="0" max="1" step="0.01" value="1" required></label>
 <label>Minimum literal coverage <input id="coverage" type="number" min="0" max="1" step="0.01" value="1" required></label>

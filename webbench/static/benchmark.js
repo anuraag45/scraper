@@ -15,7 +15,7 @@ const modePromise = fetch('/api/v1/live/mode').then(response => response.json())
         get('public-notice').hidden = false;
         get('authorization-row').hidden = false;
         get('authorized').required = true;
-        get('budget').max = 16384;
+        get('budget').max = 65536;
         get('workspace-mode').textContent = 'Public preview · private runs';
         get('research-link').href = 'https://webbench-theta.vercel.app/catalog.html';
         get('study-link').href = 'https://webbench-theta.vercel.app/';

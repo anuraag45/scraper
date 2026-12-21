@@ -64,7 +64,7 @@ class LiveConfig(BaseModel):
     providers: list[str] = Field(min_length=1, max_length=2)
     repetitions: int = Field(default=1, ge=1, le=3)
     deadline_ms: int = Field(default=10000, ge=1000, le=15000)
-    text_budget: int = Field(default=16384, ge=256, le=32768)
+    text_budget: int = Field(default=16384, ge=256, le=65536)
     minimum_reliability: float = Field(default=1.0, ge=0, le=1)
     minimum_coverage: float = Field(default=1.0, ge=0, le=1)
     authorized: bool = False
@@ -86,9 +86,8 @@ class LiveConfig(BaseModel):
             if (not key.strip() or (scoped and key not in self.urls) or (not scoped and len(key) > 100)
                     or not 1 <= len(values) <= 10 or any(not v.strip() or len(v) > 200 for v in values)):
                 raise ValueError("expected answers must be named strings or submitted URL keys with one to ten strings")
-        if live_access.public_mode() and (len(self.urls) * len(self.providers) * self.repetitions > 4
-                                          or self.text_budget > 16384):
-            raise ValueError("public workspace maximum is four requests per run and 16384 bytes per response")
+        if live_access.public_mode() and len(self.urls) * len(self.providers) * self.repetitions > 4:
+            raise ValueError("public workspace maximum is four requests per run")
         if live_access.public_mode() and not self.authorized:
             raise ValueError("confirm that you have permission to retrieve the submitted URLs")
         return self
