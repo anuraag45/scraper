@@ -40,11 +40,12 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
         page.locator("#expected").fill(json.dumps({source: [literal]}))
         page.locator("#authorized").check()
         page.locator("#deadline").fill("15000")
+        page.locator("#start").click()
+        page.wait_for_function("() => document.getElementById('progress').textContent.includes('completed') || document.getElementById('error').textContent.length > 0", timeout=70000)
+        assert not page.locator("#error").text_content(), page.locator("#error").text_content()
         if real:
             Path(".local").mkdir(exist_ok=True)
             page.locator("#builder").screenshot(path=".local/public-benchmark-builder.png")
-        page.locator("#start").click()
-        page.locator("#progress", has_text="completed").wait_for(timeout=70000)
         assert page.locator("#summary tr", has_text="1/1").count() == 2
         page.locator("#jobs button").first.click()
         page.locator("#evidence", has_text="literal_checks").wait_for()

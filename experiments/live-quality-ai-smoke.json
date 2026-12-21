@@ -1,0 +1,24 @@
+{
+  "model": "gemini:gemini-3.5-flash-lite",
+  "run": "iana-public-reference-smoke",
+  "mode": "subjective_ai_assessment",
+  "configured_free_tier_usd": 0,
+  "limitations": "AI judgments are unverified; excerpts are checked for presence only. Evaluation uses at most 12000 characters per request.",
+  "rows": [
+    {
+      "job": 0,
+      "provider": "direct",
+      "error": "assessment_unavailable_or_invalid",
+      "evaluation_call": {
+        "provider": "gemini",
+        "request_id": "f1abce8260a14ab09557e5073bf5acd6",
+        "ms": 352.776,
+        "usage": null,
+        "error": "http_error",
+        "usd": null,
+        "status": 401,
+        "attempts": 1
+      }
+    }
+  ]
+}
