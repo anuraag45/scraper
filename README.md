@@ -95,7 +95,9 @@ version specifications and expected literals `{"date":"18-Mar-2013","suffix":".p
 Literal coverage measures presence within the retained text. It cannot determine
 factual correctness or interpret the objective. Recommendations compare the
 observed eligible paths under the selected reliability and coverage thresholds.
-At least two successful requests are required before a recommendation is shown.
+At least five successful measured requests per eligible path are required for a descriptive recommendation. Public quotas currently permit four requests per run, so public previews abstain. Private runs support up to forty requests including optional warmups.
+
+The [measurement contract](docs/operations.md#live-benchmark-measurement-contract) documents URL-specific expected strings, UTF-8 budgets, latency percentiles, quality proxies and optional private AI assessment. A controlled 60,022-byte extracted Unicode document placed the expected literal beyond the former 16 KiB public limit. Both providers retained 16,383 bytes and achieved 0% coverage under that old budget. At 50,000 bytes both retained 49,999 bytes and achieved 100% coverage. The missing byte is a partial UTF-8 character removed at the boundary. These are deterministic fixture observations, not live timing measurements.
 The lab supports direct document text and LXML main-content text. The private operator
 gateway also supports credentialed Firecrawl and Tavily extraction on a curated public
 corpus. General structured extraction and full account recovery remain open.

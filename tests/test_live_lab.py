@@ -59,6 +59,16 @@ class LiveWorkflow(unittest.TestCase):
         self.assertEqual(report["jobs"][0]["result"]["error"], "worker_lease_expired")
         self.assertIsNone(report["recommendation"])
 
+    def test_warmups_and_distribution(self):
+        self.config.update(providers=["direct"], repetitions=3, warmups=1)
+        run = self.submit()
+        outputs = [{"error":None,"text":"Example Domain","ms":n} for n in (999, 10, 20, 30)]
+        with patch.object(live_lab, "retrieve", side_effect=outputs), patch.object(live_lab.time, "sleep"):
+            for _ in outputs:
+                self.assertTrue(live_lab.work())
+        row = live_lab.report(run)["summary"][0]
+        self.assertEqual((row["attempts"],row["median_ms"],row["p95_ms"],row["min_ms"],row["max_ms"],row["stdev_ms"]), (3,20,30,10,30,10))
+
     def test_allowlist_and_disabled(self):
         for url in ("https://127.0.0.1", "https://example.org@localhost/", "https://example.org:8080/", "file:///a"):
             self.config["urls"] = [url]

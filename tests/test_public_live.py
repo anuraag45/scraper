@@ -142,6 +142,7 @@ class PublicWorkflow(unittest.TestCase):
         self.assertIn("summary", public)
         self.assertNotIn("jobs", public)
         self.assertNotIn("config", public)
+        self.assertNotIn("per_url", public["summary"][0])
         self.assertEqual(self.second.post(prefix+"/shares/"+share["id"]+"/revoke", json={}, headers=self.origin).status_code, 404)
         self.assertEqual(self.first.post(prefix+"/shares/"+share["id"]+"/revoke", json={}, headers=self.origin).status_code, 200)
         self.assertEqual(self.second.get(url, headers=auth).status_code, 404)

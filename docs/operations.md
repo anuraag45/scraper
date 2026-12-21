@@ -189,3 +189,12 @@ the two public studies, both offline runs, task evidence and recorded drift.
 It never queues work or needs secrets. Do not upload the working directory.
 Verify the packaged site with `python scripts/static_check.py` after installing
 Playwright and Chromium. Rebuild and redeploy to publish newer measurements.
+## Live benchmark measurement contract
+
+`POST /api/v1/live/runs` accepts the legacy `expected` mapping of labels to strings, or URL keys mapped to one string or arrays of up to ten strings. URL keys must match submitted URLs exactly. Legacy labels apply to every URL. Matching uses Unicode case folding and collapsed whitespace. Coverage pools matched and total expected strings over successful measured requests; missing expectations and failed retrievals have separate status values and reliability reports failures independently. Per-URL coverage is returned in each provider summary.
+
+`text_budget` is an integer from 256 to 65,536 UTF-8 bytes. Both paths receive the same budget, while the HTTP body remains capped at 512 KiB. Evidence includes `body_bytes`, `text_bytes`, `retained_bytes` and `truncated`. A partial final UTF-8 character is discarded. The historical default API budget remains 16,384; the new browser default is 50,000 bytes.
+
+Repetitions are 1, 3, 5, 10 and 20 (legacy 2 accepted), with `warmups` 0 or 1 per URL and provider. The public four-request limit and existing daily quotas include warmups. Private runs are limited to 40 total jobs. Jobs execute in randomized blocks through the existing single leased worker, with bounded requests and cancellation. P95 uses nearest rank, and sample standard deviation requires two successful measured requests. Warmups do not contribute to statistics. Historical comparisons match by provider, URL, warmup category and repetition order.
+
+Deterministic quality metrics include literal completeness, objective keyword coverage, repeated five-word sequence ratio and a navigation/header/footer/aside text contamination proxy. These are heuristic measures. Missing values remain null. The private optional AI CLI consumes an exported report, with explicit confirmed free-tier Gemini credentials and no tools: `python -m webbench.live_ai report.json --reference reference.txt --free-tier-confirmed --out assessment.json`. AI judgments are subjective, use bounded text, and include separate call elapsed time and token usage. Run the CLI only with authorization to send the retrieved text to the model provider. The public service does not expose operator model keys.

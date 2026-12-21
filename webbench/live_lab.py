@@ -160,7 +160,7 @@ def enqueue_locked(conn, config, token, principal="operator", source="operator")
         jobs.extend(batch)
     previous = conn.execute("SELECT id,config FROM live_runs WHERE token=?", (token,)).fetchone()
     if previous:
-        if previous["config"] != raw:
+        if ({"warmups": 0} | json.loads(previous["config"])) != ({"warmups": 0} | config):
             raise ValueError("idempotency conflict")
         return previous["id"]
     if live_db.scalar(conn, "SELECT count(*) AS n FROM live_runs WHERE ended IS NULL") >= 3:
@@ -222,7 +222,7 @@ def work():
         result = fetcher(job["url"], job["provider"], config["text_budget"], config["deadline_ms"])
         result = score(config, {**result, "source": job["url"]})
     except Exception:
-        result = score(config, {"error": "unexpected_worker_failure", "ms": (time.time()-started)*1000})
+        result = score(config, {"source": job["url"], "error": "unexpected_worker_failure", "ms": (time.time()-started)*1000})
     result.update(started=started, ended=time.time())
     state = "done" if not result["error"] else "failed"
     with live_db.transaction() as conn:

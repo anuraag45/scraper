@@ -89,6 +89,7 @@ def share(run: str, choice: ShareRequest, principal: str = Depends(live_access.a
         raise HTTPException(409, "share a completed report")
     # Exclude private objective, query strings, expected answers, evidence and review notes.
     snapshot = {key: report[key] for key in ("summary", "started", "ended", "recommendation", "limitations", "mode")}
+    snapshot["summary"] = [{key: value for key, value in row.items() if key != "per_url"} for row in report["summary"]]
     token = secrets.token_urlsafe(32)
     share_id = secrets.token_hex(16)
     expires = time.time() + choice.hours * 3600

@@ -37,7 +37,7 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
         assert not page.locator("#token-row").is_visible()
         page.locator("#urls").fill(source)
         page.locator("#objective").fill("Retrieve the expected information from this webpage")
-        page.locator("#expected").fill(json.dumps({"target": literal}))
+        page.locator("#expected").fill(json.dumps({source: [literal]}))
         page.locator("#authorized").check()
         page.locator("#deadline").fill("15000")
         if real:
@@ -74,6 +74,7 @@ def verify(url, real, entry=None, source="https://www.iana.org/help/example-doma
             page.locator("#report-json").click()
         report = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
         assert all(row["literal_coverage"] == 1 for row in report["summary"])
+        assert all(row["per_url"][0]["literal_coverage"] == 1 for row in report["summary"])
         assert report["state"] == "completed" and report["recommendation"] is None
         assert all(job["result"]["text"] for job in report["jobs"])
         with page.expect_download() as download:
