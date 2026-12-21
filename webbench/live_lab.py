@@ -219,7 +219,8 @@ def work():
     started = time.time()
     try:
         fetcher = retrieve_isolated if live_access.public_mode() else retrieve
-        result = score(config, fetcher(job["url"], job["provider"], config["text_budget"], config["deadline_ms"]))
+        result = fetcher(job["url"], job["provider"], config["text_budget"], config["deadline_ms"])
+        result = score(config, {**result, "source": job["url"]})
     except Exception:
         result = score(config, {"error": "unexpected_worker_failure", "ms": (time.time()-started)*1000})
     result.update(started=started, ended=time.time())
@@ -392,11 +393,16 @@ def csv_safe(value):
 def export_csv(run: str, principal: str = Depends(live_access.access)):
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["source", "provider", "state", "elapsed_ms", "literal_coverage", "error"])
-    for job in report(run, principal)["jobs"]:
+    fields = ["body_bytes", "text_bytes", "retained_bytes", "truncated", "coverage_status", "expected_completeness", "keyword_coverage", "duplicate_content_ratio", "boilerplate_ratio"]
+    metrics = ["median_ms", "p95_ms", "min_ms", "max_ms", "stdev_ms", "success_rate"]
+    writer.writerow(["source", "provider", "state", "elapsed_ms", "literal_coverage", "error", "warmup", *fields, *metrics])
+    data = report(run, principal)
+    summaries = {row["provider"]: row for row in data["summary"]}
+    for job in data["jobs"]:
         result = job["result"] or {}
         writer.writerow([csv_safe(value) for value in (job["source"], job["provider"], job["state"],
-                        result.get("ms"), result.get("literal_coverage"), result.get("error"))])
+                        result.get("ms"), result.get("literal_coverage"), result.get("error"), job["warmup"],
+                        *(result.get(key) for key in fields), *(summaries[job["provider"]].get(key) for key in metrics))])
     return Response(output.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="webbench-live.csv"'})
 
 

@@ -31,7 +31,8 @@ class LiveWorkflow(unittest.TestCase):
         self.assertEqual(self.submit(), run)
         self.assertEqual(self.client.get(self.path).status_code, 401)
         self.assertEqual(self.client.get(self.path+"/"+run).status_code, 401)
-        results = [{"error": None, "text": "Example Domain", "ms": 12}, {"error": "timeout", "ms": 100}]
+        def results(url, provider, *args):
+            return {"error": None, "text": "Example Domain", "ms": 12} if provider == "direct" else {"error": "timeout", "ms": 100}
         with patch.object(live_lab, "retrieve", side_effect=results), patch.object(live_lab.time, "sleep"):
             self.assertTrue(live_lab.work())
             self.assertTrue(live_lab.work())

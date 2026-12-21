@@ -44,6 +44,8 @@ def pdf_report(report):
         ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
     story += [table, Spacer(1, 9), Paragraph("Recommendation: " + printable(report["recommendation"] or "Insufficient evidence"), styles["BodyText"]),
               Paragraph(printable(report["limitations"]), styles["BodyText"]), Paragraph("Request evidence", styles["Heading2"])]
+    for row in report["summary"]:
+        story.append(Paragraph(printable(f"{row['provider']} statistics: " + str({key: row.get(key) for key in ('p95_ms','min_ms','max_ms','stdev_ms','success_rate','truncated_requests','quality','per_url')})), styles["BodyText"]))
     for job in report["jobs"]:
         result = job["result"] or {}
         story.append(Paragraph(f"<b>{printable(job['provider'])}</b> | {printable(job['state'])} | {number(result.get('ms'), ' ms')}", styles["BodyText"]))
@@ -52,6 +54,7 @@ def pdf_report(report):
             story.append(Paragraph("SHA-256: " + printable(result["sha256"]), styles["BodyText"]))
         if result.get("error"):
             story.append(Paragraph("Error: " + printable(result["error"]), styles["BodyText"]))
+        story.append(Paragraph(printable({key: result.get(key) for key in ('body_bytes','text_bytes','retained_bytes','truncated','coverage_status','keyword_coverage','duplicate_content_ratio','boilerplate_ratio')}), styles["BodyText"]))
         for key, check in result.get("literal_checks", {}).items():
             story.append(Paragraph(f"{printable(key)} = {printable(check['expected'])}: {'present' if check['present'] else 'missing'}", styles["BodyText"]))
         story.append(Spacer(1, 3))

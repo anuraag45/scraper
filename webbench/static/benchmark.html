@@ -19,13 +19,15 @@
 <p id="public-notice" hidden>Your browser creates a private workspace automatically. Runs are retained for seven days while the workspace credential is valid. Four requests per run, eight per workspace per day.</p>
 <label>Website URLs (one per line, up to five) <textarea id="urls" required rows="3" placeholder="https://peps.python.org/pep-0440/"></textarea></label>
 <label>Retrieval objective <textarea id="objective" required maxlength="500" rows="2" placeholder="Find the PEP creation date and version identifiers."></textarea></label>
-<label>Expected literal answers, optional JSON object <textarea id="expected" rows="3" placeholder='{"date":"18-Mar-2013","version":".postN"}'></textarea></label>
+<label>Expected literal answers, optional JSON object <textarea id="expected" rows="3" placeholder='{"https://peps.python.org/pep-0440/": ["18-Mar-2013", ".postN"]}'></textarea></label>
+<p>Use submitted URLs as keys with arrays of expected strings. Named string entries apply to every URL.</p>
 <p>Without expected answers, results measure retrieval success and latency. Literal presence is a coverage indicator.</p>
 <fieldset><legend>Retrieval paths</legend><label><input type="checkbox" name="provider" value="direct" checked> Direct HTTP · document text</label><label><input type="checkbox" name="provider" value="lxml" checked> LXML · main content</label></fieldset>
 <div class="settings-grid">
 <label>Deadline, ms <input id="deadline" type="number" min="1000" max="15000" value="10000" required></label>
 <label>Text budget, bytes <input id="budget" type="number" min="256" max="65536" value="50000" required></label>
-<label>Repetitions <input id="repetitions" type="number" min="1" max="3" value="1" required></label>
+<label>Repetitions <select id="repetitions"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option><option>20</option></select></label>
+<label>Warm-up requests per URL and provider <select id="warmups"><option>0</option><option>1</option></select></label>
 <label>Minimum reliability <input id="reliability" type="number" min="0" max="1" step="0.01" value="1" required></label>
 <label>Minimum literal coverage <input id="coverage" type="number" min="0" max="1" step="0.01" value="1" required></label>
 </div>
@@ -41,7 +43,8 @@
 <button id="delete-run" type="button">Delete run</button>
 <button id="reuse" type="button">Reuse configuration</button>
 <h2>Provider comparison</h2>
-<div class="scroll"><table><thead><tr><th>Path</th><th>Successful</th><th>Median latency</th><th>Median text bytes</th><th>Literal coverage</th></tr></thead><tbody id="summary"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Path</th><th>Successful</th><th>Median latency</th><th>P95</th><th>Min / max</th><th>Std. dev.</th><th>Median text bytes</th><th>Literal coverage</th></tr></thead><tbody id="summary"></tbody></table></div>
+<div id="charts" aria-label="Latency and coverage comparison"></div><div id="quality"></div>
 <p id="recommendation"></p>
 <h2>Compare historical runs</h2>
 <p>Load private history, then compare the current completed run with an earlier run using the same settings.</p>

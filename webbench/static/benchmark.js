@@ -71,14 +71,25 @@ function render(report) {
     get('schedule-panel').hidden = !publicMode || report.state !== 'completed';
     const summary = get('summary');
     summary.replaceChildren();
+    get('charts').replaceChildren(); get('quality').replaceChildren();
+    const ms = value => value == null ? 'Unavailable' : `${Math.round(value)} ms`;
+    const pct = value => value == null ? 'Unavailable' : `${Math.round(value*100)}%`;
+    const maxLatency = Math.max(1, ...report.summary.map(row => row.p95_ms || row.median_ms || 0));
     for (const row of report.summary) {
         const tr = document.createElement('tr');
-        for (const value of [row.provider, `${row.successful}/${row.attempts}`, row.median_ms === null ? '—' : `${Math.round(row.median_ms)} ms`, row.median_retained_bytes === null ? '—' : Math.round(row.median_retained_bytes), row.literal_coverage === null ? '—' : `${Math.round(row.literal_coverage * 100)}%`]) {
+        for (const value of [row.provider, `${row.successful}/${row.attempts}`, ms(row.median_ms), ms(row.p95_ms), `${ms(row.min_ms)} / ${ms(row.max_ms)}`, ms(row.stdev_ms), row.median_retained_bytes ?? 'Unavailable', row.literal_coverage === null ? (row.coverage_status || 'Unavailable').replaceAll('_',' ') : pct(row.literal_coverage)]) {
             const td = document.createElement('td');
             td.textContent = value;
             tr.append(td);
         }
         summary.append(tr);
+        const chart = document.createElement('p'); chart.textContent = `${row.provider} median ${ms(row.median_ms)} `;
+        if (row.median_ms != null) { const bar = document.createElement('meter'); bar.max = maxLatency; bar.value = row.median_ms; chart.append(bar); }
+        get('charts').append(chart);
+        const details = document.createElement('details'); const title = document.createElement('summary');
+        title.textContent = `${row.provider} quality and URL coverage · ${row.truncated_requests || 0} truncated · ${row.successful < 5 ? 'small sample' : 'measured sample'}`;
+        const body = document.createElement('pre'); body.textContent = JSON.stringify({quality: row.quality, per_url: row.per_url}, null, 2);
+        details.append(title, body); get('quality').append(details);
     }
     get('recommendation').textContent = (report.recommendation ? `Fastest eligible observed path: ${report.recommendation}. ` : 'No eligible recommendation yet. ') + report.limitations;
     const jobs = get('jobs');
@@ -86,7 +97,7 @@ function render(report) {
     for (const job of report.jobs) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = `${job.n + 1}. ${job.provider} · ${job.state} · ${job.source}`;
+        button.textContent = `${job.n + 1}. ${job.provider} · ${job.warmup ? 'warm-up · ' : ''}${job.state} · ${ms(job.result?.ms)} · ${job.result?.error || ''} ${job.result?.truncated ? 'truncated · ' : ''}${job.source}`;
         button.onclick = async () => {
             const {text, ...details} = job.result || {};
             get('evidence').textContent = JSON.stringify({...job, result: details}, null, 2) + (text ? '\n\nRetrieved text\n\n' + text : '');
@@ -123,7 +134,7 @@ get('builder').onsubmit = async event => {
             objective: get('objective').value, expected: JSON.parse(get('expected').value || '{}'),
             providers: [...document.querySelectorAll('[name=provider]:checked')].map(box => box.value),
             deadline_ms: Number(get('deadline').value), text_budget: Number(get('budget').value),
-            repetitions: Number(get('repetitions').value), minimum_reliability: Number(get('reliability').value), minimum_coverage: Number(get('coverage').value),
+            repetitions: Number(get('repetitions').value), warmups: Number(get('warmups').value), minimum_reliability: Number(get('reliability').value), minimum_coverage: Number(get('coverage').value),
             authorized: get('authorized').checked});
         if (!submission || config !== requestConfig) { submission = crypto.randomUUID(); requestConfig = config; }
         const report = await (await api('runs', {method: 'POST', body: config, headers: {'Content-Type': 'application/json', 'Idempotency-Key': submission}})).json();
@@ -224,6 +235,7 @@ get('reuse').onclick = () => {
     get('deadline').value = config.deadline_ms;
     get('budget').value = config.text_budget;
     get('repetitions').value = config.repetitions;
+    get('warmups').value = config.warmups || 0;
     get('reliability').value = config.minimum_reliability;
     get('coverage').value = config.minimum_coverage;
     for (const box of document.querySelectorAll('[name=provider]')) box.checked = config.providers.includes(box.value);
