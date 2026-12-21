@@ -5,6 +5,8 @@ import io
 import json
 import logging
 import os
+import random
+import math
 import statistics
 import threading
 import time
@@ -62,7 +64,8 @@ class LiveConfig(BaseModel):
     objective: str = Field(min_length=1, max_length=500)
     expected: dict[str, str | list[str]] = Field(default_factory=dict, max_length=10)
     providers: list[str] = Field(min_length=1, max_length=2)
-    repetitions: int = Field(default=1, ge=1, le=3)
+    repetitions: int = Field(default=1, ge=1, le=20)
+    warmups: int = Field(default=0, ge=0, le=1)
     deadline_ms: int = Field(default=10000, ge=1000, le=15000)
     text_budget: int = Field(default=16384, ge=256, le=65536)
     minimum_reliability: float = Field(default=1.0, ge=0, le=1)
@@ -86,7 +89,12 @@ class LiveConfig(BaseModel):
             if (not key.strip() or (scoped and key not in self.urls) or (not scoped and len(key) > 100)
                     or not 1 <= len(values) <= 10 or any(not v.strip() or len(v) > 200 for v in values)):
                 raise ValueError("expected answers must be named strings or submitted URL keys with one to ten strings")
-        if live_access.public_mode() and len(self.urls) * len(self.providers) * self.repetitions > 4:
+        if self.repetitions not in (1, 2, 3, 5, 10, 20):
+            raise ValueError("choose 1, 3, 5, 10 or 20 repetitions (legacy 2 also supported)")
+        count = len(self.urls) * len(self.providers) * (self.repetitions + self.warmups)
+        if count > 40:
+            raise ValueError("maximum 40 requests per private run including warmups")
+        if live_access.public_mode() and count > 4:
             raise ValueError("public workspace maximum is four requests per run")
         if live_access.public_mode() and not self.authorized:
             raise ValueError("confirm that you have permission to retrieve the submitted URLs")
@@ -136,8 +144,12 @@ def enqueue_locked(conn, config, token, principal="operator", source="operator")
     raw = json.dumps(config, sort_keys=True)
     if token is not None and principal != "operator":
         token = hashlib.sha256(f"{principal}:{token}".encode()).hexdigest()
-    jobs = [(url, provider) for _ in range(config["repetitions"]) for url in config["urls"]
-        for provider in config["providers"]]
+    jobs = []
+    rng = random.Random(run)
+    for _ in range(config["repetitions"] + config.get("warmups", 0)):
+        batch = [(url, provider) for url in config["urls"] for provider in config["providers"]]
+        rng.shuffle(batch)
+        jobs.extend(batch)
     previous = conn.execute("SELECT id,config FROM live_runs WHERE token=?", (token,)).fetchone()
     if previous:
         if previous["config"] != raw:
@@ -223,32 +235,40 @@ def report(run, principal="operator", include_text=True):
         jobs = [dict(n=j["n"], source=j["url"], provider=j["provider"], state=j["state"],
                      result=json.loads(j["result"]) if j["result"] else None)
                 for j in conn.execute("SELECT * FROM live_jobs WHERE run=? ORDER BY n", (run,))]
+    warmup_count = config.get("warmups", 0) * len(config["urls"]) * len(config["providers"])
+    for job in jobs:
+        job["warmup"] = job["n"] < warmup_count
     if not include_text:
         for job in jobs:
             if job["result"]:
                 job["result"].pop("text", None)
     summary = []
     for provider in config["providers"]:
-        cohort = [j for j in jobs if j["provider"] == provider]
+        cohort = [j for j in jobs if j["provider"] == provider and not j["warmup"]]
         good = [j["result"] for j in cohort if j["state"] == "done"]
         completed = len(good)
         latency = statistics.median(r["ms"] for r in good) if good else None
+        times = sorted(r["ms"] for r in good)
         coverage = coverage_summary(good)
         retained = [r["retained_bytes"] for r in good if "retained_bytes" in r]
         deadline_hits = sum(r["ms"] <= config["deadline_ms"] for r in good)
         summary.append(dict(provider=provider, attempts=len(cohort), successful=completed,
                             success_rate=completed / len(cohort), median_ms=latency,
+                            p95_ms=times[math.ceil(.95*len(times))-1] if times else None,
+                            min_ms=min(times) if times else None, max_ms=max(times) if times else None,
+                            stdev_ms=statistics.stdev(times) if len(times)>1 else None,
+                            failures=sum(j["state"] == "failed" for j in cohort),
                             deadline_success_rate=deadline_hits / len(cohort),
                             median_retained_bytes=statistics.median(retained) if retained else None,
                             **coverage, per_url=[dict(source=url, **coverage_summary([j["result"] for j in cohort if j["source"] == url and j["state"] == "done"])) for url in config["urls"]], factual_accuracy=None, vendor_cost_usd=0.0,
                             total_cost_usd=None))
-    eligible = [r for r in summary if r["successful"] >= 2 and r["median_ms"] is not None
+    eligible = [r for r in summary if r["successful"] >= 5 and r["median_ms"] is not None
                 and r["success_rate"] >= config["minimum_reliability"]
                 and (r["literal_coverage"] is None or r["literal_coverage"] >= config["minimum_coverage"])]
-    winner = min(eligible, key=lambda r: r["median_ms"])["provider"] if eligible and row["state"] == "completed" else None
+    winner = min(eligible, key=lambda r: r["median_ms"])["provider"] if len(eligible) >= 2 and row["state"] == "completed" else None
     return dict(id=run, state=row["state"], started=row["started"], ended=row["ended"], config=config,
                 jobs=jobs, summary=summary, recommendation=winner, mode="live_literal_coverage_v1",
-                limitations="A recommendation requires at least two successful requests. Literal presence does not establish factual correctness. Local network and infrastructure costs are unmeasured. Objective is recorded, not interpreted by a model.")
+                limitations="A descriptive recommendation requires five successful measured requests per eligible provider, with both paths meeting thresholds. Small samples do not establish a definitive winner. Warmups are excluded. Literal presence does not establish factual correctness.")
 
 
 @router.get("/mode")
@@ -312,11 +332,12 @@ def download_report(run: str, principal: str = Depends(live_access.access)):
 def compare_runs(before: str, after: str, principal: str = Depends(live_access.access)):
     previous = report(before, principal, include_text=False)
     current = report(after, principal, include_text=False)
-    if previous["state"] != "completed" or current["state"] != "completed" or previous["config"] != current["config"]:
+    if previous["state"] != "completed" or current["state"] != "completed" or ({"warmups": 0} | previous["config"]) != ({"warmups": 0} | current["config"]):
         raise HTTPException(409, "compare completed runs with matching configurations")
     pairs = []
-    for old, new in zip(previous["jobs"], current["jobs"], strict=True):
-        if (old["n"], old["provider"], old["source"]) != (new["n"], new["provider"], new["source"]):
+    order = lambda job: (job["warmup"], job["provider"], job["source"], job["n"])
+    for old, new in zip(sorted(previous["jobs"], key=order), sorted(current["jobs"], key=order), strict=True):
+        if (old["warmup"], old["provider"], old["source"]) != (new["warmup"], new["provider"], new["source"]):
             raise HTTPException(409, "unmatched requests")
         a, b = old["result"] or {}, new["result"] or {}
         old_hash, new_hash = a.get("sha256"), b.get("sha256")
@@ -325,7 +346,7 @@ def compare_runs(before: str, after: str, principal: str = Depends(live_access.a
                           before_ms=a.get("ms"), after_ms=b.get("ms"), before_coverage=coverage_a, after_coverage=coverage_b,
                           content_changed=(old_hash != new_hash) if old_hash and new_hash else None,
                           success_delta=int(new["state"] == "done")-int(old["state"] == "done")))
-    return dict(before=before, after=after, pairs=pairs,
+    return dict(before=before, after=after, pairs=pairs, before_summary=previous["summary"], after_summary=current["summary"],
                 observed_regressions=sum(p["success_delta"] < 0 for p in pairs),
                 changed_content=sum(p["content_changed"] is True for p in pairs),
                 limitation="Matched observations only. Sample sizes are too small for statistical incident classification or attribution.")

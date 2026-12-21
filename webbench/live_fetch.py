@@ -222,8 +222,12 @@ def retrieve(url, provider, budget, timeout_ms):
                       sha256=hashlib.sha256(raw).hexdigest())
     except RetrievalError as exc:
         result["error"] = str(exc)
-    except (OSError, http.client.HTTPException, html.etree.ParserError, ValueError):
-        result["error"] = "transport_or_parse"
+    except (TimeoutError, socket.timeout):
+        result["error"] = "timeout"
+    except (html.etree.ParserError, ValueError):
+        result["error"] = "extraction_failure"
+    except (OSError, http.client.HTTPException):
+        result["error"] = "transport_failure"
     result["ms"] = round((time.monotonic() - start) * 1000, 2)
     return result
 
