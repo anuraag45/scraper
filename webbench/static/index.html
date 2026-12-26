@@ -19,7 +19,7 @@
 <button type="button" id="close">Close</button>
 </form></dialog>
 <section id="results" hidden>
-<h1>Which retrieval path earns its cost?</h1>
+<h1>Retrieval efficiency</h1>
 <p id="lead"></p>
 <div id="stats"></div>
 <nav aria-label="Report sections">
@@ -33,12 +33,12 @@
 <div id="policies"></div><p id="decision"></p></div>
 <div id="tools" hidden><h2>Tool performance <span>All splits</span></h2><div id="summary"></div></div>
 <div id="cases" hidden>
-<h2>Inspect predictions</h2>
+<h2>Inspect individual predictions</h2>
 <label>Suite <select id="suite"><option value="">All</option><option>page</option><option>fields</option><option>search</option><option>research</option></select></label>
 <label>Tool <select id="tool"><option value="">All</option><option>basic</option><option>markup</option><option>verify</option></select></label>
 <label><input type="checkbox" id="failed" checked> Failures only</label>
 <p id="count"></p><button id="prev">Previous</button> <button id="next">Next</button>
-<div class="split"><div id="list"></div><pre id="detail"></pre></div></div>
+<div class="split"><div id="list"></div><div id="detail" aria-live="polite"></div></div></div>
 <div id="drift" hidden><h2>Regression history</h2><p>Matched runs recorded with the compare command. A negative delta indicates lower success.</p><div id="alerts"></div></div>
 <div id="method" hidden><h2>How to read the results</h2>
 <p>Success requires both a correct answer and complete, precise evidence. Search accepts either order of the two relevant documents. Research requires agreement across records or an explicit abstention.</p>

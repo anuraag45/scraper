@@ -47,7 +47,18 @@ function render(summary, experiment) {
   for (const name of ['stats','lead','decision','policies']) put(el(name),'');
   if (!p) return put(el('lead'),'All three tools are needed to compare policies. See By task.');
   const a = p.evidence, b = p.verify;
-  put(el('lead'),'Evidence-based routing compared with using Verify for every request.');
+  put(el('lead'),'Holdout · compare evidence routing with verifying every request. Costs use modeled units.');
+  const peak = Math.max(a.units,b.units,1);
+  for(const [label,policy] of [['Evidence routing',a],['Always verify',b]]){
+    const row=node('div','');
+    row.className='policy-row';
+    const track=node('div','');
+    const fill=node('i','');
+    fill.style.width=100*policy.units/peak+'%';
+    track.append(fill);
+    row.append(node('b',label),node('span',Math.round(policy.success*policy.n)+'/'+policy.n+' solved'),track,node('strong',policy.units.toLocaleString('en-US')+' units'));
+    el('stats').append(row);
+  }
   for (const [name,value] of [['Evidence success',pct(a.success)],['Always Verify',pct(b.success)],['Modeled unit reduction',pct(1-a.units/b.units)]]) {
     const card = node('article',name);
     card.append(node('strong',value));
@@ -72,7 +83,20 @@ async function cases() {
     const btn = node('button',row.id+' / '+row.tool);
     btn.onclick = guard(async () => {
       const result = await api('evidence/'+row.id+'?run='+run+'&tool='+row.tool);
-      if (version === generation) put(el('detail'),JSON.stringify({source:result.case,observation:result.result},null,2));
+      if (version !== generation) return;
+      for(const item of el('list').children) item.setAttribute('aria-pressed',String(item===btn));
+      const detail=el('detail');
+      const full=node('details','');
+      full.append(node('summary','Source documents and full record'),node('pre',JSON.stringify({source:result.case,observation:result.result},null,2)));
+      const compare=node('div','');
+      compare.className='answers';
+      for(const [label,answer] of [['Expected',result.case.expected],['Retrieved',result.result.output?.answer]]){
+        const group=node('div','');
+        const text=JSON.stringify(answer,null,2) ?? 'No answer';
+        group.append(node('strong',label),node('pre',text.replaceAll('\u200b','[zero-width space]')));
+        compare.append(group);
+      }
+      detail.replaceChildren(node('h3',result.case.query || row.id),node('p',row.tool+' · '+result.case.split+' · '+(result.result.metrics?.success ? 'Solved' : 'Missed')),compare,full);
     });
     el('list').append(btn);
   }
