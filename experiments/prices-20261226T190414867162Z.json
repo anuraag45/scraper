@@ -1,0 +1,143 @@
+{
+  "command": "python -m scripts.price_sensitivity",
+  "date": "2026-12-26T19:04:14.867162+00:00",
+  "commit": "267a747c7cb496f164f27a0ef817741e31b64949",
+  "source": "experiments/control.json.gz",
+  "sha256": "4b80810d9273dad395db9795085f4daf5633d9ee0703e2930a1a289ae1013550",
+  "baseline": {
+    "basic": 1,
+    "markup": 3,
+    "verify": 6
+  },
+  "synthetic": true,
+  "verify_price": {
+    "1": {
+      "verify": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 240,
+        "units_per_success": 1.0619469026548674
+      },
+      "evidence": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 340,
+        "units_per_success": 1.5044247787610618
+      },
+      "learned": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 340,
+        "units_per_success": 1.5044247787610618
+      },
+      "rules": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 520,
+        "units_per_success": 2.3008849557522124
+      },
+      "capped": {
+        "tasks": 240,
+        "solved": 166,
+        "modeled_units": 460,
+        "units_per_success": 2.7710843373493974
+      }
+    },
+    "3": {
+      "verify": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 720,
+        "units_per_success": 3.185840707964602
+      },
+      "evidence": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 540,
+        "units_per_success": 2.3893805309734515
+      },
+      "learned": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 540,
+        "units_per_success": 2.3893805309734515
+      },
+      "rules": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 720,
+        "units_per_success": 3.185840707964602
+      },
+      "capped": {
+        "tasks": 240,
+        "solved": 166,
+        "modeled_units": 460,
+        "units_per_success": 2.7710843373493974
+      }
+    },
+    "6": {
+      "verify": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 1440,
+        "units_per_success": 6.371681415929204
+      },
+      "evidence": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 840,
+        "units_per_success": 3.7168141592920354
+      },
+      "learned": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 840,
+        "units_per_success": 3.7168141592920354
+      },
+      "rules": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 1020,
+        "units_per_success": 4.513274336283186
+      },
+      "capped": {
+        "tasks": 240,
+        "solved": 166,
+        "modeled_units": 460,
+        "units_per_success": 2.7710843373493974
+      }
+    },
+    "12": {
+      "verify": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 2880,
+        "units_per_success": 12.743362831858407
+      },
+      "evidence": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 1440,
+        "units_per_success": 6.371681415929204
+      },
+      "learned": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 1440,
+        "units_per_success": 6.371681415929204
+      },
+      "rules": {
+        "tasks": 240,
+        "solved": 226,
+        "modeled_units": 1620,
+        "units_per_success": 7.168141592920354
+      },
+      "capped": {
+        "tasks": 240,
+        "solved": 166,
+        "modeled_units": 460,
+        "units_per_success": 2.7710843373493974
+      }
+    }
+  }
+}
