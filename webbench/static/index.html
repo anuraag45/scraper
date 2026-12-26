@@ -19,8 +19,29 @@
 <button type="button" id="close">Close</button>
 </form></dialog>
 <section id="results" hidden>
-<h1>Retrieval efficiency</h1>
-<p id="lead"></p>
+<div class="report-cover">
+  <div>
+    <h1>Retrieval efficiency</h1>
+    <p id="lead"></p>
+  </div>
+  <svg class="routing-art" viewBox="0 0 380 130" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+    <defs>
+      <g id="page" fill="#fffdf4">
+        <path d="M0 0H46L60 14V76H0Z"/><path d="M45 0V15H60M10 40H48M10 49H41M10 58H45"/>
+        <path d="M10 21H32V31H10Z" fill="#ff642d" stroke="none"/>
+      </g>
+      <path id="paths" d="M103 65H133C176 65 146 23 190 23H252C287 23 269 65 304 65M103 65H304M103 65H133C176 65 146 107 190 107H252C287 107 269 65 304 65"/>
+    </defs>
+    <use href="#paths" stroke="#b9b6a7" stroke-width="5"/>
+    <use class="routing-ink" href="#paths" stroke="#d84713" stroke-width="5"/>
+    <g fill="#fffdf4"><circle cx="206" cy="23" r="7"/><circle cx="206" cy="65" r="7"/><circle cx="206" cy="107" r="7"/></g>
+    <g class="paper-stack"><use href="#page" transform="translate(9 36) rotate(-13)"/><use href="#page" x="28" y="27"/><use href="#page" transform="translate(52 20) rotate(10)"/></g>
+    <g transform="translate(324 58)">
+      <path d="M21 21L49 49" stroke-width="14"/><circle r="36" fill="#ffda58"/>
+      <circle r="26" fill="#fffdf4"/><path d="M-16 -8H13M-16 1H17M-16 10H4" stroke-width="4"/>
+    </g>
+  </svg>
+</div>
 <div id="stats"></div>
 <nav aria-label="Report sections">
 <button data-tab="routing" aria-pressed="true">Routing</button>
