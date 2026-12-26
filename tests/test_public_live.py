@@ -57,6 +57,36 @@ class PublicWorkflow(unittest.TestCase):
     def submit(self, client, key="same", config=None):
         return client.post(self.path, json=config or self.config, headers={**self.origin, "Idempotency-Key": key})
 
+    def test_public_recommendation_across_quota_windows(self):
+        self.session(self.first)
+        self.session(self.second)
+        def retrieve(url, provider, *args):
+            return dict(result(url, provider), ms=10 if provider == "direct" else 30)
+
+        def complete(client, key, config=None):
+            response = self.submit(client, key, config)
+            self.assertEqual(response.status_code, 202, response.text)
+            with patch.object(live_lab, "retrieve_isolated", side_effect=retrieve), patch.object(live_lab.time, "sleep"):
+                while live_lab.work():
+                    pass
+            return client.get(self.path + "/" + response.json()["id"]).json()
+
+        config = dict(self.config, repetitions=2)
+        now = time.time()
+        for i in range(2):
+            self.assertIsNone(complete(self.first, str(i), config)["recommendation"])
+        self.assertEqual(self.submit(self.first, "over", config).status_code, 429)
+        with patch("time.time", return_value=now + 86460):
+            self.assertIsNone(complete(self.second, "other", config)["recommendation"])
+            self.assertIsNone(complete(self.first, "changed", dict(config, objective="Different"))["recommendation"])
+            previous = self.first.get(self.path).json()
+            for row in previous:
+                self.assertIsNone(self.first.get(self.path + "/" + row["id"]).json()["recommendation"])
+            report = complete(self.first, "again", config)
+            self.assertEqual(report["recommendation"], "direct")
+            self.assertEqual(report["summary"][0]["attempts"], 2)
+            self.assertEqual(report["recommendation_summary"][0]["attempts"], 6)
+
     def test_workspace_isolation_and_csrf(self):
         token = self.session(self.first)
         self.session(self.second)
