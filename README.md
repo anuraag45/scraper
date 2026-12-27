@@ -331,3 +331,7 @@ provided the Books and Quotes selectors. No vendor commissioned or endorsed
 this work. Independent human-review cohorts, larger real-domain datasets and
 distributed capacity remain open. Synthetic evaluation templates are shared
 across splits. The real model reference study uses curated source abstracts.
+
+## Automatic deployments
+
+The webbench branch deploys the static research dashboard to Vercel and the live API to Render. Vercel publishes only the validated static archive. Render runs the Python application.
