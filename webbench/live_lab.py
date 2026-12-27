@@ -235,22 +235,7 @@ def work():
     return True
 
 
-def report(run, principal="operator", include_text=True):
-    with live_db.transaction() as conn:
-        row = conn.execute("SELECT * FROM live_runs WHERE id=? AND principal=?", (run, principal)).fetchone()
-        if not row:
-            raise KeyError(run)
-        config = json.loads(row["config"])
-        jobs = [dict(n=j["n"], source=j["url"], provider=j["provider"], state=j["state"],
-                     result=json.loads(j["result"]) if j["result"] else None)
-                for j in conn.execute("SELECT * FROM live_jobs WHERE run=? ORDER BY n", (run,))]
-    warmup_count = config.get("warmups", 0) * len(config["urls"]) * len(config["providers"])
-    for job in jobs:
-        job["warmup"] = job["n"] < warmup_count
-    if not include_text:
-        for job in jobs:
-            if job["result"]:
-                job["result"].pop("text", None)
+def summarize_jobs(config, jobs):
     summary = []
     for provider in config["providers"]:
         cohort = [j for j in jobs if j["provider"] == provider and not j["warmup"]]
@@ -273,13 +258,52 @@ def report(run, principal="operator", include_text=True):
                             quality={key: statistics.mean(values) if (values := [r[key] for r in good if r.get(key) is not None]) else None for key in ("expected_completeness", "keyword_coverage", "duplicate_content_ratio", "boilerplate_ratio")},
                             **coverage, per_url=[dict(source=url, **coverage_summary([j["result"] for j in cohort if j["source"] == url and j["state"] == "done"])) for url in config["urls"]], factual_accuracy=None, vendor_cost_usd=0.0,
                             total_cost_usd=None))
-    eligible = [r for r in summary if r["successful"] >= 5 and r["median_ms"] is not None
+    return summary
+
+
+def report(run, principal="operator", include_text=True):
+    with live_db.transaction() as conn:
+        row = conn.execute("SELECT * FROM live_runs WHERE id=? AND principal=?", (run, principal)).fetchone()
+        if not row:
+            raise KeyError(run)
+        config = json.loads(row["config"])
+        jobs = [dict(n=j["n"], source=j["url"], provider=j["provider"], state=j["state"],
+                     result=json.loads(j["result"]) if j["result"] else None)
+                for j in conn.execute("SELECT * FROM live_jobs WHERE run=? ORDER BY n", (run,))]
+        history = []
+        pooled_runs = 1
+        public = live_access.public_mode() and principal != "operator"
+        if public and row["state"] == "completed":
+            # Keep each run's statistics separate. Only use earlier identical,
+            # completed runs still retained in this workspace for the decision.
+            earlier = conn.execute(
+                "SELECT j.run,j.n,j.url,j.provider,j.state,j.result FROM live_jobs j "
+                "JOIN live_runs r ON r.id=j.run WHERE r.principal=? AND r.config=? "
+                "AND r.state='completed' AND r.ended<=? AND r.id<>? AND r.ended>=?",
+                (principal, row["config"], row["started"], run, time.time() - live_access.SESSION_AGE))
+            history = [dict(run=j["run"], n=j["n"], source=j["url"], provider=j["provider"],
+                            state=j["state"], result=json.loads(j["result"]) if j["result"] else None)
+                       for j in earlier]
+            pooled_runs += len({j["run"] for j in history})
+    warmup_count = config.get("warmups", 0) * len(config["urls"]) * len(config["providers"])
+    for job in jobs + history:
+        job["warmup"] = job["n"] < warmup_count
+    if not include_text:
+        for job in jobs:
+            if job["result"]:
+                job["result"].pop("text", None)
+    summary = summarize_jobs(config, jobs)
+    pooled_summary = summarize_jobs(config, jobs + history) if history else summary
+    eligible = [r for r in pooled_summary if r["successful"] >= 5 and r["median_ms"] is not None
                 and r["success_rate"] >= config["minimum_reliability"]
                 and (r["literal_coverage"] is None or r["literal_coverage"] >= config["minimum_coverage"])]
     winner = min(eligible, key=lambda r: r["median_ms"])["provider"] if len(eligible) >= 2 and row["state"] == "completed" else None
     return dict(id=run, state=row["state"], started=row["started"], ended=row["ended"], config=config,
                 jobs=jobs, summary=summary, recommendation=winner, mode="live_literal_coverage_v1",
-                limitations="A descriptive recommendation requires five successful measured requests per eligible provider, with both paths meeting thresholds. Small samples do not establish a definitive winner. Warmups are excluded. Literal presence does not establish factual correctness.")
+                recommendation_summary=pooled_summary,
+                limitations=(f"Recommendation uses {pooled_runs} retained matching run(s) in this workspace. "
+                             "Run statistics below cover only this run. " if public else "") +
+                            "A descriptive recommendation requires five successful measured requests per eligible provider, with both paths meeting thresholds. Small samples do not establish a definitive winner. Warmups are excluded. Literal presence does not establish factual correctness.")
 
 
 @router.get("/mode")
