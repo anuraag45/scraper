@@ -1,0 +1,1 @@
+{"framework":null,"installCommand":"","buildCommand":"python3 -m scripts.static_site && python3 -m zipfile -e .local/webbench.zip dist","outputDirectory":"dist"}

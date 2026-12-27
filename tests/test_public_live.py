@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import socket
@@ -9,6 +10,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 
 from webbench import live_access, live_db, live_fetch, live_lab
 from webbench.api import app, live_calls, live_writes
@@ -99,7 +101,10 @@ class PublicWorkflow(unittest.TestCase):
         self.assertEqual(self.first.get(self.path+"/"+run+"/csv").status_code, 200)
         pdf = self.first.get(self.path+"/"+run+"/pdf")
         self.assertEqual(pdf.headers["content-type"], "application/pdf")
-        self.assertTrue(pdf.content.startswith(b"%PDF-"))
+        pages = PdfReader(io.BytesIO(pdf.content)).pages
+        text = " ".join(page.extract_text() for page in pages)
+        self.assertIn("WebBench retrieval report", text)
+        self.assertIn("Request evidence", text)
         self.assertEqual(self.first.post(self.path+"/"+run+"/delete", json={}, headers=self.origin).status_code, 200)
         self.assertEqual(self.first.get(self.path+"/"+run).status_code, 404)
 

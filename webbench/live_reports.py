@@ -1,19 +1,10 @@
-"""Compact, printable PDF summaries for an authorized live report."""
+"""Printable, text-only reports with embedded evidence and no image decoder."""
 import io
 from datetime import datetime, timezone
-from xml.sax.saxutils import escape
+from textwrap import wrap
 
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-
-def printable(value):
-    # The PDF overview uses a standard PDF font; JSON preserves all Unicode text.
-    ascii_text = str(value).encode("ascii", errors="backslashreplace").decode("ascii")
-    clean = "".join(c if 32 <= ord(c) < 127 else f"\\x{ord(c):02x}" for c in ascii_text)
-    return escape(clean)
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject as Name
 
 
 def number(value, suffix=""):
@@ -21,43 +12,68 @@ def number(value, suffix=""):
 
 
 def pdf_report(report):
-    output = io.BytesIO()
-    document = SimpleDocTemplate(output, title="WebBench retrieval report",
-                                 leftMargin=.65*inch, rightMargin=.65*inch, topMargin=.65*inch, bottomMargin=.65*inch)
-    styles = getSampleStyleSheet()
-    styles["Title"].textColor = colors.HexColor("#112f39")
-    styles["Heading2"].textColor = colors.HexColor("#006959")
-    styles["BodyText"].spaceAfter = 6
-    story = [Paragraph("WebBench retrieval report", styles["Title"]),
-             Paragraph(f"Run {printable(report['id'])} | {printable(report['state'])}", styles["BodyText"]),
-             Paragraph("Started " + datetime.fromtimestamp(report["started"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), styles["BodyText"]),
-             Paragraph("Objective", styles["Heading2"]), Paragraph(printable(report["config"]["objective"]), styles["BodyText"]),
-             Paragraph("Provider comparison", styles["Heading2"])]
-    table_rows = [["Path", "Successful", "Median latency", "Literal coverage"]]
+    writer = PdfWriter()
+    writer.add_metadata({"/Title": "WebBench retrieval report"})
+    fonts = DictionaryObject()
+    for key, face in (("/Body", "/Courier"), ("/Head", "/Helvetica-Bold")):
+        fonts[Name(key)] = DictionaryObject({
+            Name("/Type"): Name("/Font"), Name("/Subtype"): Name("/Type1"),
+            Name("/BaseFont"): Name(face),
+        })
+    lines = []
+
+    def add(text, heading=False):
+        # Encode as PDF hex strings so report text cannot become drawing commands.
+        safe = str(text).encode("ascii", "backslashreplace").decode("ascii")
+        safe = "".join(c if 32 <= ord(c) < 127 else f"\\x{ord(c):02x}" for c in safe)
+        for line in wrap(safe, width=54 if heading else 92):
+            lines.append((line, heading))
+
+    add("WebBench retrieval report", True)
+    add(f"Run {report['id']} | {report['state']}")
+    add(datetime.fromtimestamp(report["started"], timezone.utc).strftime("Started %Y-%m-%d %H:%M UTC"))
+    add("Objective", True)
+    add(report["config"]["objective"])
+    add("Provider comparison", True)
+    add(f"{'Path':<22}{'Successful':<16}{'Median latency':<22}Literal coverage")
     for row in report["summary"]:
-        coverage = None if row["literal_coverage"] is None else row["literal_coverage"] * 100
-        table_rows.append([str(row["provider"]), f"{row['successful']}/{row['attempts']}", number(row["median_ms"], " ms"), number(coverage, "%")])
-    table = Table(table_rows, colWidths=[1.35*inch, 1.2*inch, 1.65*inch, 1.5*inch], repeatRows=1, hAlign="LEFT")
-    table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#112f39")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#edf3f0"), colors.white]),
-        ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
-    story += [table, Spacer(1, 9), Paragraph("Recommendation: " + printable(report["recommendation"] or "Insufficient evidence"), styles["BodyText"]),
-              Paragraph(printable(report["limitations"]), styles["BodyText"]), Paragraph("Request evidence", styles["Heading2"])]
+        coverage = row["literal_coverage"]
+        ratio = f"{row['successful']}/{row['attempts']}"
+        add(f"{row['provider']:<22}{ratio:<16}{number(row['median_ms'], ' ms'):<22}"
+            + number(None if coverage is None else coverage * 100, "%"))
+    add("Recommendation", True)
+    add(report["recommendation"] or "Insufficient evidence")
+    add(report["limitations"])
+    add("Request evidence", True)
     for row in report["summary"]:
-        story.append(Paragraph(printable(f"{row['provider']} statistics: " + str({key: row.get(key) for key in ('p95_ms','min_ms','max_ms','stdev_ms','success_rate','truncated_requests','quality','per_url')})), styles["BodyText"]))
+        keys = ("p95_ms", "min_ms", "max_ms", "stdev_ms", "success_rate",
+                "truncated_requests", "quality", "per_url")
+        add(f"{row['provider']} statistics: " + str({k: row.get(k) for k in keys}))
     for job in report["jobs"]:
         result = job["result"] or {}
-        story.append(Paragraph(f"<b>{printable(job['provider'])}</b> | {printable(job['state'])} | {number(result.get('ms'), ' ms')}", styles["BodyText"]))
-        story.append(Paragraph(printable(job["source"]), styles["BodyText"]))
+        add(f"{job['provider']} | {job['state']} | {number(result.get('ms'), ' ms')}", True)
+        add(job["source"])
         if result.get("sha256"):
-            story.append(Paragraph("SHA-256: " + printable(result["sha256"]), styles["BodyText"]))
+            add("SHA-256: " + str(result["sha256"]))
         if result.get("error"):
-            story.append(Paragraph("Error: " + printable(result["error"]), styles["BodyText"]))
-        story.append(Paragraph(printable({key: result.get(key) for key in ('body_bytes','text_bytes','retained_bytes','truncated','coverage_status','keyword_coverage','duplicate_content_ratio','boilerplate_ratio')}), styles["BodyText"]))
+            add("Error: " + str(result["error"]))
+        keys = ("body_bytes", "text_bytes", "retained_bytes", "truncated", "coverage_status",
+                "keyword_coverage", "duplicate_content_ratio", "boilerplate_ratio")
+        add({k: result.get(k) for k in keys})
         for key, check in result.get("literal_checks", {}).items():
-            story.append(Paragraph(f"{printable(key)} = {printable(check['expected'])}: {'present' if check['present'] else 'missing'}", styles["BodyText"]))
-        story.append(Spacer(1, 3))
-    story.append(Paragraph("The JSON export contains full retained text and original Unicode values.", styles["BodyText"]))
-    document.build(story)
+            add(f"{key} = {check['expected']}: {'present' if check['present'] else 'missing'}")
+    add("The JSON export contains full retained text and original Unicode values.")
+
+    for start in range(0, len(lines), 50):
+        page = writer.add_blank_page(width=612, height=792)
+        page[Name("/Resources")] = DictionaryObject({Name("/Font"): fonts})
+        commands = []
+        for index, (line, heading) in enumerate(lines[start:start+50]):
+            style = "/Head 11 Tf 0 .36 .36 rg" if heading else "/Body 9 Tf .07 .18 .22 rg"
+            commands.append(f"BT {style} 48 {744-14*index} Td <{line.encode().hex()}> Tj ET")
+        stream = DecodedStreamObject()
+        stream.set_data("\n".join(commands).encode())
+        page.replace_contents(stream)
+    output = io.BytesIO()
+    writer.write(output)
     return output.getvalue()
