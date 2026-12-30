@@ -32,7 +32,7 @@ jobs:
           WEBBENCH_TEST_POSTGRES_URL: postgresql://webbench_test:local_test_only@127.0.0.1:5432/webbench_test
       - name: Bulk ingestion, crawl and fault smoke
         run: |
-          python -m webbench.infrastructure benchmark --out .local/infra-ci +            --records 2000 --query-samples 10 --crawl-jobs 12 --repetitions 1 --workers 1 4
+          python -m webbench.infrastructure benchmark --out .local/infra-ci --records 2000 --query-samples 10 --crawl-jobs 12 --repetitions 1 --workers 1 4
           docker compose -f compose.infra.yaml config --quiet
         env:
           WEBBENCH_BULK_DATABASE_URL: postgresql://webbench_test:local_test_only@127.0.0.1:5432/webbench_test
