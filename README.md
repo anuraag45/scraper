@@ -25,6 +25,19 @@ literal presence, and the two live paths use the same HTTP stack with different
 text extraction strategies. See [release gap analysis](docs/public-release-gap.md)
 and [security controls](SECURITY.md#public-preview).
 
+## Bulk data infrastructure
+
+The Python operator CLI generates and ingests a reproducible 100,000-record
+corpus with PostgreSQL COPY, exercises its two operator queries against two
+index configurations, and crawls an authorized origin with bounded concurrency,
+robots rules, retry backoff and durable checkpoints.
+
+Start with the [benchmark report](BENCHMARK_REPORT.md) for measured results and
+their scope, or see the [architecture and runbook](docs/data-infrastructure.md)
+to reproduce the isolated Linux workload. Raw evidence is in
+[benchmarks/infra](benchmarks/infra). Existing benchmark builders and published
+research are available below.
+
 ## Try the public preview
 
 1. Open [WebBench Live](https://webbench-live-preview.onrender.com). The free

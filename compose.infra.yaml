@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: webbench
+      POSTGRES_PASSWORD: webbench_local_bench
+      POSTGRES_DB: webbench
+    volumes:
+      - bulk_history:/var/lib/postgresql/data
+    networks: [lab]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U webbench -d webbench"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  setup:
+    build:
+      context: .
+      dockerfile: Dockerfile.infra
+    image: webbench-bulk:local
+    command: ["init"]
+    environment:
+      WEBBENCH_BULK_DATABASE_URL: postgresql://webbench:webbench_local_bench@db/webbench
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [lab]
+  bench:
+    image: webbench-bulk:local
+    pull_policy: never
+    command: ["health"]
+    environment:
+      WEBBENCH_BULK_DATABASE_URL: postgresql://webbench:webbench_local_bench@db/webbench
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    networks: [lab]
+    volumes:
+      - ${WEBBENCH_BENCH_OUTPUT:-./.local/infra}:/results
+volumes:
+  bulk_history:
+networks:
+  lab:
+    internal: true
