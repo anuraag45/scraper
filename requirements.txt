@@ -7,3 +7,4 @@ scikit-learn>=1.6,<2
 psycopg[binary]>=3.2,<4
 certifi>=2025.1.31
 pypdf>=6,<9
+protego>=0.7,<0.8

@@ -24,12 +24,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt ruff mypy pip-audit playwright
+      - run: pip install -r requirements.txt -r requirements-infra.txt ruff mypy pip-audit playwright
       - run: ruff check --select E9,F63,F7,F82 webbench tests scripts
       - run: mypy --ignore-missing-imports --follow-imports=skip webbench/config.py
       - run: python -m unittest discover -v
         env:
           WEBBENCH_TEST_POSTGRES_URL: postgresql://webbench_test:local_test_only@127.0.0.1:5432/webbench_test
+      - name: Bulk ingestion, crawl and fault smoke
+        run: |
+          python -m webbench.infrastructure benchmark --out .local/infra-ci --records 2000 --query-samples 10 --crawl-jobs 12 --repetitions 1 --workers 1 4
+          docker compose -f compose.infra.yaml config --quiet
+        env:
+          WEBBENCH_BULK_DATABASE_URL: postgresql://webbench_test:local_test_only@127.0.0.1:5432/webbench_test
       - run: node --check webbench/static/app.js
       - run: node --check webbench/static/live.js
       - run: node --check webbench/static/benchmark.js
